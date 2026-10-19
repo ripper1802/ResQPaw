@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#faf8f5">
+    <title>Your dashboard | ResQPaw</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&amp;family=Manrope:wght@500;600;700;800&amp;display=swap" rel="stylesheet">
+    <link rel="stylesheet" th:href="@{/css/styles.css}">
+</head>
+<body class="dashboard-page">
+<header class="site-header">
+    <a class="brand" th:href="@{/}" aria-label="ResQPaw home"><span class="brand-mark" aria-hidden="true">♥</span><span>resq<span class="brand-accent">paw</span></span></a>
+    <div class="header-actions">
+        <a class="text-link" th:href="@{/}">Visit ResQPaw</a>
+        <form th:action="@{/logout}" method="post">
+            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+            <button class="button button-small button-outline" type="submit">Sign out</button>
+        </form>
+    </div>
+</header>
+<main class="dashboard-wrap">
+    <section class="dashboard-heading">
+        <p class="eyebrow">Your ResQPaw account</p>
+        <h1>Welcome, <span th:text="${account.name}">friend</span>!</h1>
+        <p>Manage your profile and keep your account details up to date.</p>
+    </section>
+    <section class="dashboard-panel">
+        <div class="panel-heading">
+            <div>
+                <p class="eyebrow">Account settings</p>
+                <h2>Your profile</h2>
+            </div>
+            <span class="role-badge">USER</span>
+        </div>
+        <div class="notice notice-success" role="status" th:if="${updated}">Your profile was updated.</div>
+        <form class="registration-form" th:action="@{/user/profile}" th:object="${profileForm}" method="post">
+            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+            <div class="form-field">
+                <label for="name">Your name</label>
+                <input id="name" type="text" th:field="*{name}" required maxlength="80" autocomplete="name" th:classappend="${#fields.hasErrors('name')} ? 'input-error'">
+                <p class="field-error" th:if="${#fields.hasErrors('name')}" th:errors="*{name}"></p>
+            </div>
+            <div class="form-field">
+                <label for="email">Email address</label>
+                <input id="email" type="email" th:field="*{email}" required maxlength="254" autocomplete="email" th:classappend="${#fields.hasErrors('email')} ? 'input-error'">
+                <p class="field-error" th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></p>
+            </div>
+            <div class="form-field">
+                <label for="currentPassword">Current password</label>
+                <input id="currentPassword" type="password" th:field="*{currentPassword}" required autocomplete="current-password" th:classappend="${#fields.hasErrors('currentPassword')} ? 'input-error'">
+                <p class="field-error" th:if="${#fields.hasErrors('currentPassword')}" th:errors="*{currentPassword}"></p>
+            </div>
+            <div class="form-field">
+                <label for="newPassword">New password <span class="optional-label">(optional)</span></label>
+                <input id="newPassword" type="password" th:field="*{newPassword}" minlength="8" maxlength="72" autocomplete="new-password" placeholder="Leave blank to keep your current password" th:classappend="${#fields.hasErrors('newPassword')} ? 'input-error'">
+                <p class="field-error" th:if="${#fields.hasErrors('newPassword')}" th:errors="*{newPassword}"></p>
+            </div>
+            <button class="button button-primary form-submit" type="submit">Save profile <span aria-hidden="true">→</span></button>
+        </form>
+    </section>
+</main>
+</body>
+</html>

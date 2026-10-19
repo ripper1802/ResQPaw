@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#faf8f5">
+    <meta name="description" content="Meet your new best friend. Discover adoptable pets and help give every animal a loving home with ResQPaw.">
+    <title>ResQPaw | A little love changes everything</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" th:href="@{/css/styles.css}">
+</head>
+<body>
+<header class="site-header">
+    <a class="brand" href="/" aria-label="ResQPaw home">
+        <span class="brand-mark" aria-hidden="true">♥</span>
+        <span>resq<span class="brand-accent">paw</span></span>
+    </a>
+    <nav class="main-nav" aria-label="Main navigation">
+        <a class="nav-link active" href="/">Home</a>
+        <a class="nav-link" href="#pets">Meet the pets</a>
+        <a class="nav-link" href="#how-it-works">How it works</a>
+        <a class="nav-link" href="#about">Our story</a>
+    </nav>
+    <div class="header-actions">
+        <a class="sign-in-link" th:href="@{/login}">Sign in</a>
+        <a class="button button-small button-dark" th:href="@{/register}">Join our family <span aria-hidden="true">↗</span></a>
+    </div>
+</header>
+
+<main>
+    <section class="hero" id="about">
+        <div class="hero-copy">
+            <p class="eyebrow"><span class="eyebrow-dot"></span> A little love changes everything</p>
+            <h1>Find your<br>forever <span>friend.</span></h1>
+            <p class="hero-description">Good things happen when we find each other. Meet lovely pets looking for a place to call home.</p>
+            <div class="hero-actions">
+                <a class="button button-primary" href="#pets">Meet the pets <span aria-hidden="true">→</span></a>
+                <a class="text-link" href="#how-it-works">How adoption works <span aria-hidden="true">↗</span></a>
+            </div>
+            <div class="hero-note">
+                <div class="avatar-stack" aria-hidden="true">
+                    <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&amp;fit=crop&amp;w=72&amp;q=80" alt="">
+                    <img src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&amp;fit=crop&amp;w=72&amp;q=80" alt="">
+                    <img src="https://images.unsplash.com/photo-1531123897727-8f129e1688ce?auto=format&amp;fit=crop&amp;w=72&amp;q=80" alt="">
+                </div>
+                <span>Kind humans. Happier pets.</span>
+            </div>
+        </div>
+        <div class="hero-visual">
+            <div class="hero-image-wrap">
+                <img class="hero-image" src="https://images.unsplash.com/photo-1552053831-71594a27632d?auto=format&amp;fit=crop&amp;w=1100&amp;q=85" alt="A happy golden retriever enjoying the sunshine">
+            </div>
+            <div class="photo-caption"><span class="caption-paw" aria-hidden="true">✳</span><span>Love is waiting<br>to meet you.</span></div>
+            <div class="floating-note"><span class="floating-heart" aria-hidden="true">♥</span><span>Best decision<br><strong>ever.</strong></span></div>
+            <span class="hero-sparkle sparkle-one" aria-hidden="true">✳</span>
+            <span class="hero-sparkle sparkle-two" aria-hidden="true">✳</span>
+        </div>
+        <div class="hero-bottom">
+            <span>ADOPT WITH LOVE</span>
+            <span class="hero-bottom-line" aria-hidden="true"></span>
+            <span>MAKE ROOM FOR JOY</span>
+        </div>
+    </section>
+
+    <section class="intro section-wrap" id="how-it-works">
+        <div class="section-heading">
+            <p class="eyebrow">A new best friend is closer than you think</p>
+            <h2>Big hearts. <span>Little paws.</span></h2>
+            <p>Whether you're ready to adopt or just want to help, there's a place for you here.</p>
+        </div>
+        <div class="action-grid">
+            <a class="action-card" href="#pets">
+                <span class="action-icon icon-coral" aria-hidden="true">♥</span>
+                <span class="action-card-text"><strong>Adopt a pet</strong><span>Find your kind of wonderful.</span></span>
+                <span class="card-arrow" aria-hidden="true">↗</span>
+            </a>
+            <a class="action-card" th:href="@{/register}">
+                <span class="action-icon icon-yellow" aria-hidden="true">⌂</span>
+                <span class="action-card-text"><strong>Foster a friend</strong><span>Be their safe place for a while.</span></span>
+                <span class="card-arrow" aria-hidden="true">↗</span>
+            </a>
+            <a class="action-card" th:href="@{/register}">
+                <span class="action-icon icon-green" aria-hidden="true">✳</span>
+                <span class="action-card-text"><strong>Lend a paw</strong><span>Every little bit makes a difference.</span></span>
+                <span class="card-arrow" aria-hidden="true">↗</span>
+            </a>
+        </div>
+    </section>
+
+    <section class="pets-section section-wrap" id="pets">
+        <div class="section-title-row">
+            <div>
+                <p class="eyebrow">Your new sidekick might be here</p>
+                <h2>Who's waiting <span>for you?</span></h2>
+            </div>
+            <a class="text-link desktop-link" th:href="@{/register}">See all our pets <span aria-hidden="true">↗</span></a>
+        </div>
+        <div class="pet-grid">
+            <article class="pet-card">
+                <a class="pet-photo" href="/register" aria-label="Ask about adopting Miso">
+                    <img src="https://images.unsplash.com/photo-1573865526739-10659fec78a5?auto=format&amp;fit=crop&amp;w=700&amp;q=85" alt="Miso, a curious tabby cat">
+                    <span class="pet-badge">Ready to meet you</span><span class="pet-favorite" aria-hidden="true">♡</span>
+                </a>
+                <div class="pet-info"><div><h3>Miso</h3><p>Curious cat · 2 years</p></div><a class="pet-arrow" th:href="@{/register}" aria-label="Meet Miso">↗</a></div>
+            </article>
+            <article class="pet-card">
+                <a class="pet-photo" href="/register" aria-label="Ask about adopting Sunny">
+                    <img src="https://images.unsplash.com/photo-1551717743-49959800b1f6?auto=format&amp;fit=crop&amp;w=700&amp;q=85" alt="Sunny, a friendly dog sitting in the grass">
+                    <span class="pet-badge">Ready to meet you</span><span class="pet-favorite" aria-hidden="true">♡</span>
+                </a>
+                <div class="pet-info"><div><h3>Sunny</h3><p>Happy pup · 1 year</p></div><a class="pet-arrow" th:href="@{/register}" aria-label="Meet Sunny">↗</a></div>
+            </article>
+            <article class="pet-card">
+                <a class="pet-photo" href="/register" aria-label="Ask about adopting Olive">
+                    <img src="https://images.unsplash.com/photo-1514888286974-6c03e2ca1dba?auto=format&amp;fit=crop&amp;w=700&amp;q=85" alt="Olive, a sweet cat looking at the camera">
+                    <span class="pet-badge">Ready to meet you</span><span class="pet-favorite" aria-hidden="true">♡</span>
+                </a>
+                <div class="pet-info"><div><h3>Olive</h3><p>Gentle soul · 3 years</p></div><a class="pet-arrow" th:href="@{/register}" aria-label="Meet Olive">↗</a></div>
+            </article>
+        </div>
+        <a class="button button-outline mobile-link" th:href="@{/register}">See all our pets <span aria-hidden="true">↗</span></a>
+    </section>
+
+    <section class="mission-section">
+        <div class="mission-inner section-wrap">
+            <div class="mission-copy">
+                <p class="eyebrow">Small acts. Big happy tails.</p>
+                <h2>A softer place<br>to land.</h2>
+                <p>Every pet deserves safety, care, and a person who gets them. We're bringing good humans and good animals together, one happy hello at a time.</p>
+                <a class="button button-dark" th:href="@{/register}">Be part of it <span aria-hidden="true">→</span></a>
+            </div>
+            <div class="mission-image">
+                <img src="https://images.unsplash.com/photo-1601758228041-f3b2795255f1?auto=format&amp;fit=crop&amp;w=900&amp;q=85" alt="A person sharing a happy moment with a rescued dog">
+                <div class="mission-sticker" aria-hidden="true"><span>love</span><strong>lives<br>here</strong><span>✳</span></div>
+            </div>
+        </div>
+    </section>
+</main>
+
+<footer class="site-footer">
+    <div class="footer-main section-wrap">
+        <div class="footer-brand">
+            <a class="brand" href="/" aria-label="ResQPaw home"><span class="brand-mark" aria-hidden="true">♥</span><span>resq<span class="brand-accent">paw</span></span></a>
+            <p>More love, more belly rubs,<br>more happy-ever-afters.</p>
+        </div>
+        <div class="footer-column"><h2>Say hello</h2><a href="mailto:hello@resqpaw.org">hello@resqpaw.org</a><span>Here for every paw.</span></div>
+        <div class="footer-column"><h2>Find your way</h2><a href="#pets">Meet the pets</a><a href="#how-it-works">How it works</a><a th:href="@{/register}">Create an account</a></div>
+        <a class="back-top" href="#" aria-label="Back to top">↑</a>
+    </div>
+    <div class="footer-bottom section-wrap"><span>© ResQPaw. Made with love and treats.</span><span>For the love of every paw. <span aria-hidden="true">♥</span></span></div>
+</footer>
+</body>
+</html>

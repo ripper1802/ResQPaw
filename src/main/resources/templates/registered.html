@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#faf8f5">
+    <title>Welcome to the family | ResQPaw</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&amp;family=Manrope:wght@500;600;700;800&amp;display=swap" rel="stylesheet">
+    <link rel="stylesheet" th:href="@{/css/styles.css}">
+</head>
+<body class="welcome-page">
+<header class="site-header">
+    <a class="brand" href="/" aria-label="ResQPaw home"><span class="brand-mark" aria-hidden="true">♥</span><span>resq<span class="brand-accent">paw</span></span></a>
+    <a class="text-link" th:href="@{/}">Back to home <span aria-hidden="true">↗</span></a>
+</header>
+<main class="welcome-card">
+    <span class="welcome-icon" aria-hidden="true">♥</span>
+    <p class="eyebrow">You belong here</p>
+    <h1>Welcome to the<br><span>family,</span> <span th:text="${name}">friend</span>!</h1>
+    <p>Your account is ready. There are some very good pets who can't wait to meet you.</p>
+    <a class="button button-primary" th:href="@{/#pets}">Meet your new best friend <span aria-hidden="true">→</span></a>
+</main>
+</body>
+</html>
