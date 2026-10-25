@@ -2,10 +2,12 @@ package com.resqpaw.web;
 
 import com.resqpaw.account.Account;
 import com.resqpaw.account.AccountProfileForm;
-import com.resqpaw.account.AccountRole;
 import com.resqpaw.account.AccountService;
+import com.resqpaw.account.AccountRegistrationForm;
 import com.resqpaw.account.DuplicateEmailException;
 import com.resqpaw.account.InvalidCurrentPasswordException;
+import com.resqpaw.operations.AnimalCompatibility;
+import com.resqpaw.operations.OperationsService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -27,33 +29,45 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 
 @Controller
 public class DashboardController {
 
     private final AccountService accountService;
+    private final OperationsService operationsService;
+    private final AdminDashboardService adminDashboardService;
     private final AuthenticationManager authenticationManager;
     private final SecurityContextRepository securityContextRepository;
 
     public DashboardController(
             AccountService accountService,
+            OperationsService operationsService,
+            AdminDashboardService adminDashboardService,
             AuthenticationManager authenticationManager,
             SecurityContextRepository securityContextRepository) {
         this.accountService = accountService;
+        this.operationsService = operationsService;
+        this.adminDashboardService = adminDashboardService;
         this.authenticationManager = authenticationManager;
         this.securityContextRepository = securityContextRepository;
     }
 
     @GetMapping("/dashboard")
     public String dashboard(Authentication authentication) {
-        boolean superadmin = authentication.getAuthorities().stream()
-                .anyMatch(authority -> authority.getAuthority().equals("ROLE_SUPERADMIN"));
-        return superadmin ? "redirect:/admin/dashboard" : "redirect:/user/dashboard";
+        return switch (accountService.findByEmail(authentication.getName()).getRole()) {
+            case RESPONDER -> "redirect:/responder/dashboard";
+            case SHELTER_ADMIN -> "redirect:/shelter/dashboard";
+            case PARTNER_ORG -> "redirect:/partner/dashboard";
+            case SUPERADMIN -> "redirect:/admin/dashboard";
+            case USER -> "redirect:/user/dashboard";
+        };
     }
 
     @GetMapping("/user/dashboard")
     public String userDashboard(
             @RequestParam(required = false) String updated,
+            @RequestParam(required = false) java.util.List<AnimalCompatibility> compatibility,
             @AuthenticationPrincipal UserDetails userDetails,
             Model model) {
         Account account = accountService.findByEmail(userDetails.getUsername());
@@ -63,6 +77,12 @@ public class DashboardController {
         model.addAttribute("account", account);
         model.addAttribute("profileForm", profileForm);
         model.addAttribute("updated", updated != null);
+        model.addAttribute("incidents", operationsService.citizenReports(account.getEmail()));
+        model.addAttribute("availableAnimals", operationsService.availableAnimals(compatibility));
+        model.addAttribute("compatibilityOptions", AnimalCompatibility.values());
+        model.addAttribute("selectedCompatibility", compatibility == null ? java.util.List.of() : compatibility);
+        model.addAttribute("applications", operationsService.citizenApplications(account.getEmail()));
+        model.addAttribute("today", LocalDate.now());
         return "user-dashboard";
     }
 
@@ -120,16 +140,23 @@ public class DashboardController {
 
     @GetMapping("/admin/dashboard")
     public String adminDashboard(Model model) {
-        model.addAttribute("accounts", accountService.findAllAccounts());
-        model.addAttribute("totalAccounts", accountService.countAccounts());
-        model.addAttribute("userAccounts", accountService.countByRole(AccountRole.USER));
-        model.addAttribute("superadminAccounts", accountService.countByRole(AccountRole.SUPERADMIN));
+        adminDashboardService.populate(model);
+        if (!model.containsAttribute("staffAccountForm")) {
+            model.addAttribute("staffAccountForm", new AccountRegistrationForm());
+        }
         return "admin-dashboard";
     }
 
     private String renderDashboardWithErrors(UserDetails userDetails, Model model, boolean updated) {
-        model.addAttribute("account", accountService.findByEmail(userDetails.getUsername()));
+        Account account = accountService.findByEmail(userDetails.getUsername());
+        model.addAttribute("account", account);
         model.addAttribute("updated", updated);
+        model.addAttribute("incidents", operationsService.citizenReports(account.getEmail()));
+        model.addAttribute("availableAnimals", operationsService.availableAnimals());
+        model.addAttribute("applications", operationsService.citizenApplications(account.getEmail()));
+        model.addAttribute("today", LocalDate.now());
+        model.addAttribute("compatibilityOptions", AnimalCompatibility.values());
+        model.addAttribute("selectedCompatibility", java.util.List.of());
         return "user-dashboard";
     }
 }

@@ -22,17 +22,30 @@ public class SecurityConfig {
                         .requestMatchers("/", "/login", "/register", "/css/**", "/images/**").permitAll()
                         .requestMatchers("/admin/**").hasRole(AccountRole.SUPERADMIN.name())
                         .requestMatchers("/user/**").hasRole(AccountRole.USER.name())
+                        .requestMatchers("/responder/**").hasRole(AccountRole.RESPONDER.name())
+                        .requestMatchers("/shelter/**").hasRole(AccountRole.SHELTER_ADMIN.name())
+                        .requestMatchers("/partner/**").hasRole(AccountRole.PARTNER_ORG.name())
                         .requestMatchers("/dashboard").authenticated()
                         .anyRequest().denyAll())
                 .formLogin(form -> form
                         .loginPage("/login")
                         .usernameParameter("email")
                         .successHandler((request, response, authentication) -> {
-                            boolean superadmin = authentication.getAuthorities().stream()
-                                    .anyMatch(authority -> authority.getAuthority()
-                                            .equals("ROLE_" + AccountRole.SUPERADMIN.name()));
-                            response.sendRedirect(request.getContextPath()
-                                    + (superadmin ? "/admin/dashboard" : "/user/dashboard"));
+                            AccountRole role = authentication.getAuthorities().stream()
+                                    .map(authority -> authority.getAuthority())
+                                    .map(authority -> authority.replaceFirst("^ROLE_", ""))
+                                    .map(AccountRole::valueOf)
+                                    .findFirst()
+                                    .orElseThrow(() -> new IllegalStateException(
+                                            "Authenticated account has no recognized role."));
+                            String path = switch (role) {
+                                case RESPONDER -> "/responder/dashboard";
+                                case SHELTER_ADMIN -> "/shelter/dashboard";
+                                case PARTNER_ORG -> "/partner/dashboard";
+                                case SUPERADMIN -> "/admin/dashboard";
+                                case USER -> "/user/dashboard";
+                            };
+                            response.sendRedirect(request.getContextPath() + path);
                         })
                         .failureUrl("/login?error")
                         .permitAll())

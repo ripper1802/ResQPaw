@@ -1,5 +1,7 @@
 package com.resqpaw.account;
 
+import com.resqpaw.operations.RoleAuditLog;
+import com.resqpaw.operations.RoleAuditLogRepository;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -11,17 +13,42 @@ import java.util.Locale;
 @Service
 public class AccountService {
 
+    private static final int MIN_PASSWORD_LENGTH = 8;
+    private static final int MAX_PASSWORD_BYTES = 72;
+
     private final AccountRepository accountRepository;
     private final PasswordEncoder passwordEncoder;
+    private final RoleAuditLogRepository roleAuditLogRepository;
 
-    public AccountService(AccountRepository accountRepository, PasswordEncoder passwordEncoder) {
+    public AccountService(
+            AccountRepository accountRepository,
+            PasswordEncoder passwordEncoder,
+            RoleAuditLogRepository roleAuditLogRepository) {
         this.accountRepository = accountRepository;
         this.passwordEncoder = passwordEncoder;
+        this.roleAuditLogRepository = roleAuditLogRepository;
     }
 
     @Transactional
     public Account createAccount(AccountRegistrationForm form) {
-        String email = form.getEmail().trim().toLowerCase(Locale.ROOT);
+        return createAccount(form, AccountRole.USER);
+    }
+
+    @Transactional
+    public Account createAccount(AccountRegistrationForm form, AccountRole role, String actorEmail) {
+        if (role == null || role == AccountRole.USER) {
+            throw new IllegalArgumentException("System administrators can create staff and partner accounts only.");
+        }
+        Account account = createAccount(form, role);
+        roleAuditLogRepository.save(new RoleAuditLog(
+                actorEmail, account.getEmail(), "NONE", role.name()));
+        return account;
+    }
+
+    private Account createAccount(AccountRegistrationForm form, AccountRole role) {
+        String email = normalizeEmail(form.getEmail());
+        validatePassword(form.getPassword(), "Your password must be between 8 and 72 characters.",
+                "Your password must use 72 UTF-8 bytes or fewer.");
         if (accountRepository.existsByEmail(email)) {
             throw new DuplicateEmailException();
         }
@@ -30,7 +57,7 @@ public class AccountService {
                 form.getName().trim(),
                 email,
                 passwordEncoder.encode(form.getPassword()),
-                AccountRole.USER);
+                role);
         return accountRepository.saveAndFlush(account);
     }
 
@@ -56,6 +83,27 @@ public class AccountService {
     }
 
     @Transactional
+    public Account assignRole(String targetEmail, AccountRole role, String actorEmail) {
+        Account account = findByEmail(targetEmail);
+        if (account.getEmail().equalsIgnoreCase(actorEmail)) {
+            throw new IllegalArgumentException("You cannot change your own administrator role.");
+        }
+        AccountRole previousRole = account.getRole();
+        if (previousRole != role) {
+            account.updateRole(role);
+            accountRepository.saveAndFlush(account);
+            roleAuditLogRepository.save(new RoleAuditLog(
+                    actorEmail, account.getEmail(), previousRole.name(), role.name()));
+        }
+        return account;
+    }
+
+    @Transactional(readOnly = true)
+    public List<RoleAuditLog> recentRoleChanges() {
+        return roleAuditLogRepository.findTop20ByOrderByCreatedAtDesc();
+    }
+
+    @Transactional
     public Account updateProfile(String currentEmail, AccountProfileForm form) {
         Account account = findByEmail(currentEmail);
         if (!passwordEncoder.matches(form.getCurrentPassword(), account.getPasswordHash())) {
@@ -68,16 +116,25 @@ public class AccountService {
         }
         String newPassword = form.getNewPassword();
         if (newPassword != null && !newPassword.isBlank()) {
-            if (newPassword.length() < 8) {
-                throw new IllegalArgumentException("Your new password must be at least 8 characters.");
-            }
-            if (newPassword.getBytes(StandardCharsets.UTF_8).length > 72) {
-                throw new IllegalArgumentException("Your new password must use 72 UTF-8 bytes or fewer.");
-            }
+            validatePassword(newPassword,
+                    "Your new password must be at least 8 characters.",
+                    "Your new password must use 72 UTF-8 bytes or fewer.");
             account.updatePassword(passwordEncoder.encode(newPassword));
         }
         account.updateProfile(form.getName().trim(), email);
         return accountRepository.saveAndFlush(account);
+    }
+
+    private void validatePassword(String password, String minLengthMessage, String byteLimitMessage) {
+        if (password == null) {
+            return;
+        }
+        if (password.length() < MIN_PASSWORD_LENGTH) {
+            throw new IllegalArgumentException(minLengthMessage);
+        }
+        if (password.getBytes(StandardCharsets.UTF_8).length > MAX_PASSWORD_BYTES) {
+            throw new IllegalArgumentException(byteLimitMessage);
+        }
     }
 
     private String normalizeEmail(String email) {

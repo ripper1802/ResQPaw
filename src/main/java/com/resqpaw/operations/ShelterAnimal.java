@@ -1,0 +1,161 @@
+package com.resqpaw.operations;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.Table;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Set;
+
+@Entity
+@Table(name = "shelter_animals")
+public class ShelterAnimal {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false, length = 80)
+    private String name;
+
+    @Column(nullable = false, length = 50)
+    private String species;
+
+    @Column(nullable = false, length = 254)
+    private String intakeSource;
+
+    @Column(name = "intake_date", nullable = false)
+    private LocalDate intakeDate;
+
+    @Column(name = "quarantine_until")
+    private LocalDate quarantineUntil;
+
+    @Column(name = "vaccination_history", nullable = false, length = 2000)
+    private String vaccinationHistory;
+
+    @Column(name = "compatibility_tag_codes", nullable = false, length = 250)
+    private String compatibilityTagCodes = "";
+
+    @Column(nullable = false)
+    private boolean available;
+
+    @Column(nullable = false, length = 16)
+    private ShelterStatus status = ShelterStatus.IN_CARE;
+
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt;
+
+    protected ShelterAnimal() {
+    }
+
+    public ShelterAnimal(
+            String name,
+            String species,
+            String intakeSource,
+            LocalDate intakeDate,
+            LocalDate quarantineUntil,
+            String vaccinationHistory,
+            List<AnimalCompatibility> compatibilityTags,
+            boolean available) {
+        this.name = name;
+        this.species = species;
+        this.intakeSource = intakeSource;
+        this.intakeDate = intakeDate;
+        this.quarantineUntil = quarantineUntil;
+        this.vaccinationHistory = vaccinationHistory;
+        this.compatibilityTagCodes = compatibilityTags.stream()
+                .map(Enum::name)
+                .reduce((left, right) -> left + "," + right)
+                .orElse("");
+        this.available = available;
+    }
+
+    @PrePersist
+    void setCreatedAt() {
+        createdAt = Instant.now();
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public String getSpecies() {
+        return species;
+    }
+
+    public String getIntakeSource() {
+        return intakeSource;
+    }
+
+    public LocalDate getIntakeDate() {
+        return intakeDate;
+    }
+
+    public LocalDate getQuarantineUntil() {
+        return quarantineUntil;
+    }
+
+    public String getVaccinationHistory() {
+        return vaccinationHistory;
+    }
+
+    public List<AnimalCompatibility> getCompatibilityTags() {
+        if (compatibilityTagCodes.isBlank()) {
+            return List.of();
+        }
+        return Arrays.stream(compatibilityTagCodes.split(","))
+                .map(AnimalCompatibility::valueOf)
+                .toList();
+    }
+
+    public boolean matchesAnyCompatibilityTag(Set<AnimalCompatibility> requestedTags) {
+        List<AnimalCompatibility> compatibilityTags = getCompatibilityTags();
+        return requestedTags.isEmpty()
+                || compatibilityTags.isEmpty()
+                || compatibilityTags.stream().anyMatch(requestedTags::contains);
+    }
+
+    public boolean isAvailable() {
+        return available;
+    }
+
+    public ShelterStatus getStatus() {
+        return status;
+    }
+
+    public long getLengthOfStayDays() {
+        return ChronoUnit.DAYS.between(intakeDate, LocalDate.now());
+    }
+
+    public boolean isInQuarantine() {
+        return quarantineUntil != null && quarantineUntil.isAfter(LocalDate.now());
+    }
+
+    public void updateMedicalRecord(LocalDate quarantineUntil, String vaccinationHistory) {
+        this.quarantineUntil = quarantineUntil;
+        this.vaccinationHistory = vaccinationHistory;
+    }
+
+    public void setAvailable(boolean available) {
+        this.available = available;
+    }
+
+    public void updateStatus(ShelterStatus status) {
+        this.status = status;
+        if (status != ShelterStatus.IN_CARE) {
+            this.available = false;
+        }
+    }
+}

@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#faf8f5">
-    <title>Superadmin dashboard | ResQPaw</title>
+    <title>System administrator dashboard | ResQPaw</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&amp;family=Manrope:wght@500;600;700;800&amp;display=swap" rel="stylesheet">
@@ -14,7 +14,7 @@
 <header class="site-header">
     <a class="brand" th:href="@{/}" aria-label="ResQPaw home"><span class="brand-mark" aria-hidden="true">♥</span><span>resq<span class="brand-accent">paw</span></span></a>
     <div class="header-actions">
-        <span class="role-badge role-badge-admin">SUPERADMIN</span>
+        <span class="role-badge role-badge-admin">SYSTEM ADMINISTRATOR</span>
         <form th:action="@{/logout}" method="post">
             <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
             <button class="button button-small button-outline" type="submit">Sign out</button>
@@ -23,33 +23,106 @@
 </header>
 <main class="dashboard-wrap">
     <section class="dashboard-heading">
-        <p class="eyebrow">Administration</p>
-        <h1>Superadmin <span>dashboard</span></h1>
-        <p>Overview of ResQPaw accounts and roles.</p>
+        <p class="eyebrow">Platform administration</p>
+        <h1>System <span>overview</span></h1>
+        <p>Manage access, review operational indicators, and monitor the municipal rescue platform.</p>
     </section>
-    <section class="stat-grid" aria-label="Account totals">
+    <div class="notice notice-success" role="status" th:if="${successMessage}" th:text="${successMessage}"></div>
+    <section class="stat-grid admin-stat-grid" aria-label="Municipal reports">
         <article class="stat-card"><span>Total accounts</span><strong th:text="${totalAccounts}">0</strong></article>
-        <article class="stat-card"><span>User accounts</span><strong th:text="${userAccounts}">0</strong></article>
-        <article class="stat-card"><span>Superadmins</span><strong th:text="${superadminAccounts}">0</strong></article>
+        <article class="stat-card"><span>Pending incidents</span><strong th:text="${pendingIncidents}">0</strong></article>
+        <article class="stat-card"><span>Resolved incidents</span><strong th:text="${resolvedIncidents}">0</strong></article>
+        <article class="stat-card"><span>Incidents this month</span><strong th:text="${incidentsThisMonth}">0</strong></article>
+        <article class="stat-card"><span>Incidents last month</span><strong th:text="${incidentsLastMonth}">0</strong></article>
+        <article class="stat-card"><span>Average dispatch response</span><strong th:text="|${#numbers.formatDecimal(averageDispatchMinutes, 1, 1)} min|">0 min</strong></article>
+        <article class="stat-card"><span>Shelter occupancy</span><strong th:text="|${shelterOccupancy} / ${shelterCapacity}|">0 / 100</strong></article>
+        <article class="stat-card"><span>Adoption / foster inquiries</span><strong th:text="${adoptionApplications}">0</strong></article>
+        <article class="stat-card"><span>Database integrity</span><strong th:text="${databaseIntegrity == 'ok' ? 'Healthy' : databaseIntegrity}">Healthy</strong></article>
     </section>
     <section class="dashboard-panel">
         <div class="panel-heading">
             <div>
-                <p class="eyebrow">People</p>
-                <h2>Registered accounts</h2>
+                <p class="eyebrow">Staff and partner onboarding</p>
+                <h2>Create a role-based account</h2>
+            </div>
+        </div>
+        <p class="panel-intro">Create responder, shelter, partner, or additional system administrator accounts. Citizen accounts must use public registration.</p>
+        <form class="workflow-form" th:action="@{/admin/accounts}" th:object="${staffAccountForm}" method="post">
+            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+            <div class="form-field">
+                <label for="staff-name">Name</label>
+                <input id="staff-name" type="text" th:field="*{name}" required maxlength="80" autocomplete="name" th:classappend="${#fields.hasErrors('name')} ? 'input-error'">
+                <p class="field-error" th:if="${#fields.hasErrors('name')}" th:errors="*{name}"></p>
+            </div>
+            <div class="form-field">
+                <label for="staff-email">Email address</label>
+                <input id="staff-email" type="email" th:field="*{email}" required maxlength="254" autocomplete="email" th:classappend="${#fields.hasErrors('email')} ? 'input-error'">
+                <p class="field-error" th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></p>
+            </div>
+            <div class="form-field">
+                <label for="staff-password">Temporary password</label>
+                <input id="staff-password" type="password" th:field="*{password}" required minlength="8" maxlength="72" autocomplete="new-password" th:classappend="${#fields.hasErrors('password')} ? 'input-error'">
+                <p class="field-hint">At least 8 characters and no more than 72 UTF-8 bytes. Share it securely.</p>
+                <p class="field-error" th:if="${#fields.hasErrors('password')}" th:errors="*{password}"></p>
+            </div>
+            <div class="form-field">
+                <label for="staff-role">Role</label>
+                <select id="staff-role" name="role" required>
+                    <option th:each="role : ${staffRoles}" th:value="${role}"
+                            th:selected="${staffAccountRole == role or (staffAccountRole == null and role.name() == 'RESPONDER')}"
+                            th:text="${role.name() == 'SUPERADMIN' ? 'System Administrator' : (role.name() == 'SHELTER_ADMIN' ? 'Shelter Administrator / Municipal Veterinary' : (role.name() == 'PARTNER_ORG' ? 'Animal Welfare Partner' : 'Field Responder'))}">Field Responder</option>
+                </select>
+                <p class="field-error" th:if="${#fields.hasGlobalErrors()}" th:each="error : ${#fields.globalErrors()}" th:text="${error}"></p>
+            </div>
+            <button class="button button-primary" type="submit">Create staff account <span aria-hidden="true">→</span></button>
+        </form>
+    </section>
+    <section class="dashboard-panel">
+        <div class="panel-heading">
+            <div>
+                <p class="eyebrow">Identity and permissions</p>
+                <h2>Accounts and role assignments</h2>
             </div>
         </div>
         <div class="table-wrap">
             <table class="account-table">
-                <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Joined</th></tr></thead>
+                <thead><tr><th>Name</th><th>Email</th><th>Current role</th><th>Joined</th><th>Assign role</th></tr></thead>
                 <tbody>
                 <tr th:each="account : ${accounts}">
                     <td th:text="${account.name}">Name</td>
                     <td th:text="${account.email}">email@example.com</td>
-                    <td><span class="role-badge" th:text="${account.role}">USER</span></td>
+                    <td><span class="role-badge" th:text="${account.role.name() == 'USER' ? 'CITIZEN' : account.role}">CITIZEN</span></td>
                     <td th:text="${#temporals.format(account.createdAt, 'yyyy-MM-dd')}">2026-01-01</td>
+                    <td><form class="table-action-form" th:action="@{/admin/accounts/role}" method="post"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"><input type="hidden" name="email" th:value="${account.email}"><select name="role" aria-label="Assign account role"><option th:each="role : ${roles}" th:value="${role}" th:selected="${role == account.role}" th:text="${role.name() == 'USER' ? 'Citizen / Community Resident' : role}">Role</option></select><button class="button button-small button-outline" type="submit">Save</button></form></td>
                 </tr>
-                <tr th:if="${#lists.isEmpty(accounts)}"><td colspan="4">No accounts have registered yet.</td></tr>
+                <tr th:if="${#lists.isEmpty(accounts)}"><td colspan="5">No accounts have registered yet.</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+    <section class="dashboard-panel">
+        <div class="panel-heading"><div><p class="eyebrow">Role distribution</p><h2>Accounts by responsibility</h2></div></div>
+        <div class="role-count-grid">
+            <article class="role-count-card"><span>Citizens</span><strong th:text="${userAccounts}">0</strong></article>
+            <article class="role-count-card"><span>Field responders</span><strong th:text="${responderAccounts}">0</strong></article>
+            <article class="role-count-card"><span>Shelter administrators</span><strong th:text="${shelterAdminAccounts}">0</strong></article>
+            <article class="role-count-card"><span>Welfare partners</span><strong th:text="${partnerAccounts}">0</strong></article>
+            <article class="role-count-card"><span>System administrators</span><strong th:text="${superadminAccounts}">0</strong></article>
+        </div>
+    </section>
+    <section class="dashboard-panel">
+        <div class="panel-heading"><div><p class="eyebrow">Audit trail</p><h2>Recent role changes</h2></div></div>
+        <div class="table-wrap">
+            <table class="account-table">
+                <thead><tr><th>Changed</th><th>Administrator</th><th>Account</th><th>Previous role</th><th>New role</th></tr></thead>
+                <tbody>
+                <tr th:each="change : ${roleChanges}">
+                    <td th:text="${#temporals.format(change.createdAt, 'yyyy-MM-dd HH:mm')}">Date</td>
+                    <td th:text="${change.actorEmail}">Admin</td><td th:text="${change.targetEmail}">Account</td>
+                    <td th:text="${change.previousRole == 'USER' ? 'CITIZEN' : change.previousRole}">USER</td>
+                    <td th:text="${change.newRole == 'USER' ? 'CITIZEN' : change.newRole}">RESPONDER</td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(roleChanges)}"><td colspan="5">Role changes will be recorded here.</td></tr>
                 </tbody>
             </table>
         </div>

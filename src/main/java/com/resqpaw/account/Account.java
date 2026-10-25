@@ -71,6 +71,10 @@ public class Account {
         return role;
     }
 
+    public void updateRole(AccountRole role) {
+        this.role = role;
+    }
+
     public void updateProfile(String name, String email) {
         this.name = name;
         this.email = email;

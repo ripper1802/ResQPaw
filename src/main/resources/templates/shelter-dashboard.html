@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#faf8f5">
+    <title>Shelter administration | ResQPaw</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&amp;family=Manrope:wght@500;600;700;800&amp;display=swap" rel="stylesheet">
+    <link rel="stylesheet" th:href="@{/css/styles.css}">
+</head>
+<body class="dashboard-page">
+<header class="site-header">
+    <a class="brand" th:href="@{/}" aria-label="ResQPaw home"><span class="brand-mark" aria-hidden="true">♥</span><span>resq<span class="brand-accent">paw</span></span></a>
+    <div class="header-actions"><span class="role-badge role-badge-admin">SHELTER ADMIN</span><form th:action="@{/logout}" method="post"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"><button class="button button-small button-outline" type="submit">Sign out</button></form></div>
+</header>
+<main class="dashboard-wrap">
+    <section class="dashboard-heading">
+        <p class="eyebrow">Municipal veterinary services</p>
+        <h1>Shelter <span>operations</span></h1>
+        <p>Record intakes, maintain medical and quarantine records, monitor capacity, and process adoption requests.</p>
+    </section>
+    <div class="notice notice-success" role="status" th:if="${successMessage}" th:text="${successMessage}"></div>
+    <div class="notice notice-error" role="alert" th:if="${errorMessage}" th:text="${errorMessage}"></div>
+    <section class="stat-grid" aria-label="Shelter capacity">
+        <article class="stat-card"><span>Current occupancy</span><strong th:text="${occupancy}">0</strong></article>
+        <article class="stat-card"><span>Capacity</span><strong th:text="${capacity}">100</strong></article>
+        <article class="stat-card"><span>Placement applications received</span><strong th:text="${#lists.size(applications)}">0</strong></article>
+    </section>
+    <section class="dashboard-panel">
+        <div class="panel-heading"><div><p class="eyebrow">Facility inventory</p><h2>Record shelter intake</h2></div></div>
+        <form class="workflow-form intake-form" th:action="@{/shelter/intake}" method="post">
+            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+            <div class="form-field"><label for="animal-name">Animal name / intake ID</label><input id="animal-name" name="name" required maxlength="80"></div>
+            <div class="form-field"><label for="species">Species</label><input id="species" name="species" required maxlength="50" placeholder="Dog, cat, etc."></div>
+            <div class="form-field"><label for="intake-source">Transported from / source</label><input id="intake-source" name="source" required maxlength="254"></div>
+            <div class="form-field"><label for="intake-date">Intake date</label><input id="intake-date" name="intakeDate" type="date" required th:value="${today}"></div>
+            <div class="form-field"><label for="quarantine-until">Quarantine through <span class="optional-label">(optional)</span></label><input id="quarantine-until" name="quarantineUntil" type="date"></div>
+            <div class="form-field"><label for="vaccination-history">Vaccination / medical history</label><textarea id="vaccination-history" name="vaccinationHistory" maxlength="2000" rows="2"></textarea></div>
+            <fieldset class="tag-field"><legend>Compatibility profile</legend><label class="filter-option" th:each="tag : ${compatibilityOptions}"><input type="checkbox" name="compatibilityTags" th:value="${tag}"><span th:text="${tag.label}">Good with children</span></label></fieldset>
+            <label class="checkbox-field"><input type="checkbox" name="available" value="true"> List as available for adoption or fostering</label>
+            <button class="button button-primary intake-submit" type="submit">Save intake</button>
+        </form>
+    </section>
+    <section class="dashboard-panel">
+        <div class="panel-heading"><div><p class="eyebrow">Length of stay and medical records</p><h2>Shelter inventory</h2></div></div>
+        <div class="table-wrap">
+            <table class="account-table">
+                <thead><tr><th>Animal</th><th>Species / source</th><th>Intake</th><th>Length of stay</th><th>Quarantine</th><th>Compatibility</th><th>Vaccination / medical history</th><th>Placement / listing</th></tr></thead>
+                <tbody>
+                <tr th:each="animal : ${animals}">
+                    <td th:text="${animal.name}">Name</td><td><span th:text="${animal.species}">Species</span><br><span th:text="${animal.intakeSource}">Source</span></td>
+                    <td th:text="${animal.intakeDate}">Date</td><td th:text="|${animal.lengthOfStayDays} days|">0 days</td>
+                    <td th:text="${animal.quarantineUntil != null ? animal.quarantineUntil : 'Not set'}">Not set</td>
+                    <td th:text="${#strings.listJoin(animal.compatibilityTags.![label], ', ')}">No tags</td>
+                    <td><form class="table-edit-form" th:action="@{/shelter/animals/{id}/medical(id=${animal.id})}" method="post"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"><input name="quarantineUntil" type="date" th:value="${animal.quarantineUntil}"><textarea name="vaccinationHistory" rows="2" maxlength="2000" th:text="${animal.vaccinationHistory}"></textarea><button class="button button-small button-outline" type="submit">Save medical record</button></form></td>
+                    <td><span class="role-badge" th:text="${animal.status}">IN_CARE</span><form th:if="${animal.status.name() == 'IN_CARE'}" th:action="@{/shelter/animals/{id}/availability(id=${animal.id})}" method="post"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"><input type="hidden" name="available" th:value="${!animal.available}"><button class="button button-small" th:classappend="${animal.available} ? 'button-outline' : 'button-dark'" type="submit" th:text="${animal.available} ? 'Unlist' : 'List animal'">List animal</button></form>
+                        <form class="table-action-form" th:action="@{/shelter/animals/{id}/status(id=${animal.id})}" method="post"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"><select name="status" aria-label="Animal placement status"><option th:each="status : ${shelterStatuses}" th:value="${status}" th:selected="${status == animal.status}" th:text="${status}">Status</option></select><button class="button button-small button-outline" type="submit">Update</button></form>
+                    </td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(animals)}"><td colspan="8">No shelter intakes have been recorded.</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+    <section class="dashboard-panel">
+        <div class="panel-heading"><div><p class="eyebrow">Matching and placement</p><h2>Adoption and fostering requests</h2></div></div>
+        <div class="table-wrap">
+            <table class="account-table">
+                <thead><tr><th>Received</th><th>Applicant</th><th>Animal</th><th>Type</th><th>Compatibility</th><th>Status / decision</th></tr></thead>
+                <tbody>
+                <tr th:each="inquiry : ${applications}">
+                    <td th:text="${#temporals.format(inquiry.createdAt, 'yyyy-MM-dd')}">Date</td><td th:text="${inquiry.applicantEmail}">Email</td>
+                    <td th:text="${inquiry.animalName}">Animal</td><td th:text="${inquiry.type}">ADOPTION</td><td th:text="${inquiry.compatibilityNotes}">Notes</td>
+                    <td><span class="role-badge" th:text="${inquiry.status}">SUBMITTED</span>
+                        <form class="table-action-form" th:action="@{/shelter/applications/{id}/status(id=${inquiry.id})}" method="post"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"><select name="status" aria-label="Application decision"><option value="IN_REVIEW">In review</option><option value="APPROVED">Approve</option><option value="DECLINED">Decline</option></select><button class="button button-small button-outline" type="submit">Save</button></form>
+                    </td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(applications)}"><td colspan="6">No applications have been submitted.</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+</body>
+</html>
