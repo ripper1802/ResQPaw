@@ -17,14 +17,17 @@ public class AccountService {
     private static final int MAX_PASSWORD_BYTES = 72;
 
     private final AccountRepository accountRepository;
+    private final AccountProfilePictureRepository profilePictureRepository;
     private final PasswordEncoder passwordEncoder;
     private final RoleAuditLogRepository roleAuditLogRepository;
 
     public AccountService(
             AccountRepository accountRepository,
+            AccountProfilePictureRepository profilePictureRepository,
             PasswordEncoder passwordEncoder,
             RoleAuditLogRepository roleAuditLogRepository) {
         this.accountRepository = accountRepository;
+        this.profilePictureRepository = profilePictureRepository;
         this.passwordEncoder = passwordEncoder;
         this.roleAuditLogRepository = roleAuditLogRepository;
     }
@@ -58,6 +61,12 @@ public class AccountService {
                 email,
                 passwordEncoder.encode(form.getPassword()),
                 role);
+        account.updatePetPreferences(
+                cleanOptional(form.getPreferredSpecies()),
+                cleanOptional(form.getPreferredAgeGroup()),
+                cleanOptional(form.getPreferredSize()),
+                cleanOptional(form.getPreferredBreed()),
+                cleanOptional(form.getPreferredTemperament()));
         return accountRepository.saveAndFlush(account);
     }
 
@@ -98,6 +107,44 @@ public class AccountService {
         return account;
     }
 
+    @Transactional
+    public void archiveAccount(Long accountId, String actorEmail) {
+        Account account = findById(accountId);
+        ensureAccountCanBeRemoved(account, actorEmail);
+        account.archive();
+        accountRepository.saveAndFlush(account);
+    }
+
+    @Transactional
+    public void restoreAccount(Long accountId) {
+        Account account = findById(accountId);
+        account.restore();
+        accountRepository.saveAndFlush(account);
+    }
+
+    @Transactional
+    public void deleteAccount(Long accountId, String actorEmail) {
+        Account account = findById(accountId);
+        ensureAccountCanBeRemoved(account, actorEmail);
+        profilePictureRepository.deleteById(account.getId());
+        accountRepository.delete(account);
+        accountRepository.flush();
+    }
+
+    private Account findById(Long accountId) {
+        return accountRepository.findById(accountId)
+                .orElseThrow(() -> new IllegalStateException("The account could not be found."));
+    }
+
+    private void ensureAccountCanBeRemoved(Account account, String actorEmail) {
+        if (account.getEmail().equalsIgnoreCase(actorEmail)) {
+            throw new IllegalArgumentException("You cannot archive or delete your own account.");
+        }
+        if (account.getRole() == AccountRole.SUPERADMIN && accountRepository.countByRole(AccountRole.SUPERADMIN) <= 1) {
+            throw new IllegalArgumentException("You cannot archive or delete the last system administrator.");
+        }
+    }
+
     @Transactional(readOnly = true)
     public List<RoleAuditLog> recentRoleChanges() {
         return roleAuditLogRepository.findTop20ByOrderByCreatedAtDesc();
@@ -125,6 +172,16 @@ public class AccountService {
         return accountRepository.saveAndFlush(account);
     }
 
+    @Transactional
+    public Account updateName(String currentEmail, AccountNameForm form) {
+        Account account = findByEmail(currentEmail);
+        if (!passwordEncoder.matches(form.getCurrentPassword(), account.getPasswordHash())) {
+            throw new InvalidCurrentPasswordException();
+        }
+        account.updateName(form.getName().trim());
+        return accountRepository.saveAndFlush(account);
+    }
+
     private void validatePassword(String password, String minLengthMessage, String byteLimitMessage) {
         if (password == null) {
             return;
@@ -139,5 +196,9 @@ public class AccountService {
 
     private String normalizeEmail(String email) {
         return email.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private String cleanOptional(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
     }
 }

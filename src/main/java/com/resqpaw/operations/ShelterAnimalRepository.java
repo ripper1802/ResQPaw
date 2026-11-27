@@ -11,4 +11,8 @@ public interface ShelterAnimalRepository extends JpaRepository<ShelterAnimal, Lo
     List<ShelterAnimal> findByAvailableTrueOrderByNameAsc();
 
     long countByStatus(ShelterStatus status);
+
+    long countByShelterAccountIdAndStatus(Long shelterAccountId, ShelterStatus status);
+
+    long countByShelterAccountIdIsNullAndStatus(ShelterStatus status);
 }

@@ -12,10 +12,11 @@
     <link rel="stylesheet" th:href="@{/css/styles.css}">
 </head>
 <body>
-<header class="site-header">
+<div th:replace="~{fragments/theme-toggle :: themeToggle}"></div>
+<header class="site-header home-header">
     <a class="brand" href="/" aria-label="ResQPaw home">
-        <span class="brand-mark" aria-hidden="true">♥</span>
-        <span>resq<span class="brand-accent">paw</span></span>
+        <img class="brand-mark" th:src="@{/images/resqpaw-logo.png}" alt="ResQPaw logo" />
+        <span>ResQ<span class="brand-accent">Paw</span></span>
     </a>
     <nav class="main-nav" aria-label="Main navigation">
         <a class="nav-link active" href="/">Home</a>
@@ -24,8 +25,15 @@
         <a class="nav-link" href="#about">Our story</a>
     </nav>
     <div class="header-actions">
-        <a class="sign-in-link" th:href="@{/login}">Sign in</a>
-        <a class="button button-small button-dark" th:href="@{/register}">Join our family <span aria-hidden="true">↗</span></a>
+        <a class="home-profile-link" th:if="${isAuthenticated}" th:href="@{/dashboard}"
+           aria-label="Open your dashboard" title="Open your dashboard">
+            <img class="account-avatar"
+                 th:src="@{/account/profile-picture/{id}(id=${currentAccount.id})}"
+                 th:alt="|${currentAccount.name}'s profile picture|">
+        </a>
+        <a class="button button-small button-dark" th:if="${isAuthenticated}" th:href="@{/dashboard}">Back to my dashboard</a>
+        <a class="sign-in-link" th:unless="${isAuthenticated}" th:href="@{/login}">Sign in</a>
+        <a class="button button-small button-dark" th:unless="${isAuthenticated}" th:href="@{/register}">Join our family <span aria-hidden="true">↗</span></a>
     </div>
 </header>
 
@@ -142,7 +150,7 @@
 <footer class="site-footer">
     <div class="footer-main section-wrap">
         <div class="footer-brand">
-            <a class="brand" href="/" aria-label="ResQPaw home"><span class="brand-mark" aria-hidden="true">♥</span><span>resq<span class="brand-accent">paw</span></span></a>
+            <a class="brand" href="/" aria-label="ResQPaw home"><img class="brand-mark" th:src="@{/images/resqpaw-logo.png}" alt="ResQPaw logo" /><span>resq<span class="brand-accent">paw</span></span></a>
             <p>More love, more belly rubs,<br>more happy-ever-afters.</p>
         </div>
         <div class="footer-column"><h2>Say hello</h2><a href="mailto:hello@resqpaw.org">hello@resqpaw.org</a><span>Here for every paw.</span></div>

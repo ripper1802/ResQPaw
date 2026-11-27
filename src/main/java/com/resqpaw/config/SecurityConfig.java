@@ -25,6 +25,7 @@ public class SecurityConfig {
                         .requestMatchers("/responder/**").hasRole(AccountRole.RESPONDER.name())
                         .requestMatchers("/shelter/**").hasRole(AccountRole.SHELTER_ADMIN.name())
                         .requestMatchers("/partner/**").hasRole(AccountRole.PARTNER_ORG.name())
+                        .requestMatchers("/account/**").authenticated()
                         .requestMatchers("/dashboard").authenticated()
                         .anyRequest().denyAll())
                 .formLogin(form -> form

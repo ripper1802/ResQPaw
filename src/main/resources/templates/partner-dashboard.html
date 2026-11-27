@@ -11,59 +11,282 @@
     <link rel="stylesheet" th:href="@{/css/styles.css}">
 </head>
 <body class="dashboard-page">
+<div th:replace="~{fragments/theme-toggle :: themeToggle}"></div>
 <header class="site-header">
-    <a class="brand" th:href="@{/}" aria-label="ResQPaw home"><span class="brand-mark" aria-hidden="true">♥</span><span>resq<span class="brand-accent">paw</span></span></a>
-    <div class="header-actions"><span class="role-badge role-badge-admin">WELFARE PARTNER</span><form th:action="@{/logout}" method="post"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"><button class="button button-small button-outline" type="submit">Sign out</button></form></div>
+    <a class="brand" th:href="@{/}" aria-label="ResQPaw home"><img class="brand-mark" th:src="@{/images/resqpaw-logo.png}" alt="ResQPaw logo" /><span>resq<span class="brand-accent">paw</span></span></a>
+    <a class="dashboard-home-link button button-small button-outline" th:href="@{/}">Home</a>
+    <div class="header-actions"><div th:replace="~{fragments/account-profile :: accountProfile}"></div><span class="role-badge role-badge-admin">WELFARE PARTNER</span><form th:action="@{/logout}" method="post"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"><button class="button button-small button-outline" type="submit">Sign out</button></form></div>
 </header>
 <main class="dashboard-wrap">
     <section class="dashboard-heading">
         <p class="eyebrow">Regional collaboration</p>
         <h1>Community <span>partnerships</span></h1>
-        <p>Coordinate rescue support and spay/neuter programs with municipal veterinary services.</p>
+        <p>Coordinate rescue support, foster care, volunteers, and shared resources across the municipal network.</p>
     </section>
     <div class="notice notice-success" role="status" th:if="${successMessage}" th:text="${successMessage}"></div>
-    <div class="notice notice-error" role="alert" th:if="${errorMessage}" th:text="${errorMessage}"></div>
-    <section class="dashboard-panel">
-        <div class="panel-heading"><div><p class="eyebrow">Joint field work</p><h2>Propose a coordination program</h2></div></div>
-        <form class="workflow-form" th:action="@{/partner/programs}" method="post">
-            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
-            <div class="form-field"><label for="program-type">Program type</label><select id="program-type" name="type" required><option value="RESCUE">Joint rescue mission</option><option value="SPAY_NEUTER">Community spay/neuter</option></select></div>
-            <div class="form-field"><label for="program-title">Title / area</label><input id="program-title" name="title" required maxlength="120" placeholder="Neighborhood or program name"></div>
-            <div class="form-field form-field-wide"><label for="program-details">Coordination details</label><textarea id="program-details" name="details" required maxlength="2000" rows="3" placeholder="Proposed date, staffing, supplies, and municipal coordination needed"></textarea></div>
-            <button class="button button-primary" type="submit">Submit for coordination</button>
-        </form>
+    <div class="notice notice-error" role="alert" th:if="${errorMmessage}" th:text="${errorMessage}"></div>
+    <div class="partner-dashboard-layout">
+        <nav class="partner-page-nav" aria-label="Welfare account pages">
+            <p class="partner-page-nav-title">Welfare workspace</p>
+            <a th:href="@{/partner/dashboard}" th:classappend="${currentPage == 'dashboard'} ? 'active'" th:aria-current="${currentPage == 'dashboard' ? 'page' : null}"><span aria-hidden="true">🏠</span><strong>Overview</strong></a>
+            <a th:href="@{/partner/responders}" th:classappend="${currentPage == 'responders'} ? 'active'" th:aria-current="${currentPage == 'responders' ? 'page' : null}"><span aria-hidden="true">🚑</span><strong>Responders</strong></a>
+            <a th:href="@{/partner/programs}" th:classappend="${currentPage == 'programs'} ? 'active'" th:aria-current="${currentPage == 'programs' ? 'page' : null}"><span aria-hidden="true">📅</span><strong>Programs</strong></a>
+            <a th:href="@{/partner/foster-care}" th:classappend="${currentPage == 'foster-care'} ? 'active'" th:aria-current="${currentPage == 'foster-care' ? 'page' : null}"><span aria-hidden="true">🏡</span><strong>Foster care</strong></a>
+            <a th:href="@{/partner/volunteers}" th:classappend="${currentPage == 'volunteers'} ? 'active'" th:aria-current="${currentPage == 'volunteers' ? 'page' : null}"><span aria-hidden="true">🤝</span><strong>Volunteers</strong></a>
+            <a th:href="@{/partner/aid}" th:classappend="${currentPage == 'aid'} ? 'active'" th:aria-current="${currentPage == 'aid' ? 'page' : null}"><span aria-hidden="true">📦</span><strong>Aid board</strong></a>
+            <a th:href="@{/partner/incidents}" th:classappend="${currentPage == 'incidents'} ? 'active'" th:aria-current="${currentPage == 'incidents' ? 'page' : null}"><span aria-hidden="true">📍</span><strong>Incident reports</strong></a>
+            <a th:href="@{/partner/shelter}" th:classappend="${currentPage == 'shelter'} ? 'active'" th:aria-current="${currentPage == 'shelter' ? 'page' : null}"><span aria-hidden="true">🐾</span><strong>Shelter inventory</strong></a>
+            <a th:href="@{/partner/deployments}" th:classappend="${currentPage == 'deployments'} ? 'active'" th:aria-current="${currentPage == 'deployments' ? 'page' : null}"><span aria-hidden="true">🧭</span><strong>Dispatch history</strong></a>
+        </nav>
+        <div class="partner-dashboard-content">
+    <section class="stat-grid partner-stat-grid" aria-label="Regional network overview" th:if="${currentPage == 'dashboard'}">
+        <article class="stat-card"><span>Shared rescue reports</span><strong th:text="${#lists.size(incidents)}">0</strong></article>
+        <article class="stat-card"><span>Foster homes verified</span><strong th:text="${#lists.size(fosterCaregivers.?[verified])}">0</strong></article>
+        <article class="stat-card"><span>Open aid listings</span><strong th:text="${#lists.size(aidListings.?[status == 'OPEN'])}">0</strong></article>
     </section>
-    <section class="dashboard-panel">
-        <div class="panel-heading"><div><p class="eyebrow">Shared operations</p><h2>Regional rescue and community programs</h2></div></div>
+    <section class="dashboard-panel" th:if="${currentPage == 'responders'}">
+        <div class="panel-heading"><div><p class="eyebrow">Responder availability</p><h2>Field deployment queue</h2></div><span class="role-badge" th:text="|${#lists.size(responderQueue)} responders|">0 responders</span></div>
+        <p class="panel-intro">Responders are added to the queue automatically. Assign each incident to the next available responder in FIFO order. Assignments are based on queue order, not responder location.</p>
         <div class="table-wrap">
             <table class="account-table">
-                <thead><tr><th>Created</th><th>Organization</th><th>Type</th><th>Program</th><th>Details</th><th>Status</th></tr></thead>
+                <thead><tr><th>Queue</th><th>Responder</th><th>Contact</th><th>Status</th></tr></thead>
                 <tbody>
-                <tr th:each="program : ${programs}">
-                    <td th:text="${#temporals.format(program.createdAt, 'yyyy-MM-dd')}">Date</td><td th:text="${program.organizationEmail}">Organization</td>
-                    <td th:text="${program.type == 'SPAY_NEUTER'} ? 'Spay/neuter' : 'Rescue mission'">Rescue</td><td th:text="${program.title}">Title</td><td th:text="${program.details}">Details</td>
-                    <td><span class="role-badge" th:text="${program.status}">PLANNED</span><form class="table-action-form" th:action="@{/partner/programs/{id}/status(id=${program.id})}" method="post"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"><select name="status"><option value="PLANNED">Planned</option><option value="COORDINATING">Coordinating</option><option value="COMPLETE">Complete</option></select><button class="button button-small button-outline" type="submit">Update</button></form></td>
+                <tr th:each="responder,iter : ${responderQueue}">
+                    <td th:text="${iter.count}">1</td>
+                    <td th:text="${responder.responderName}">Responder</td>
+                    <td th:text="${responder.responderEmail}">Email</td>
+                    <td><span class="role-badge" th:classappend="${#lists.contains(activeResponderEmails, responder.responderEmail)} ? 'role-badge-admin'" th:text="${#lists.contains(activeResponderEmails, responder.responderEmail)} ? 'ON ACTIVE DEPLOYMENT' : (nextResponder != null and nextResponder.responderEmail == responder.responderEmail ? 'NEXT IN FIFO' : 'WAITING')">WAITING</span></td>
                 </tr>
-                <tr th:if="${#lists.isEmpty(programs)}"><td colspan="6">No joint programs have been added yet.</td></tr>
+                <tr th:if="${#lists.isEmpty(responderQueue)}"><td colspan="4">No active responders are registered in the system.</td></tr>
                 </tbody>
             </table>
         </div>
     </section>
-    <div class="workflow-grid">
-        <section class="dashboard-panel">
-            <div class="panel-heading"><div><p class="eyebrow">Regional stray population</p><h2>Incident reports</h2></div><span class="role-badge" th:text="|${#lists.size(incidents)} reports|">0 reports</span></div>
-            <div class="table-wrap"><table class="account-table"><thead><tr><th>Reported</th><th>Location</th><th>Description</th><th>Status</th></tr></thead><tbody>
-                <tr th:each="incident : ${incidents}"><td th:text="${#temporals.format(incident.createdAt, 'yyyy-MM-dd')}">Date</td><td><a class="table-link" target="_blank" rel="noopener" th:href="|https://maps.google.com/?q=${incident.latitude},${incident.longitude}|" th:text="|${incident.latitude}, ${incident.longitude}|">Map</a></td><td th:text="${incident.description}">Description</td><td th:text="${incident.status}">PENDING</td></tr>
-                <tr th:if="${#lists.isEmpty(incidents)}"><td colspan="4">No incident data is available.</td></tr>
+    <section class="dashboard-panel" th:if="${currentPage == 'programs'}">
+        <div class="panel-heading"><div><p class="eyebrow">Volunteer and outreach coordination</p><h2>Propose a coordination program</h2></div></div>
+        <form class="workflow-form coordination-program-form" th:action="@{/partner/programs}" method="post">
+            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+            <div class="form-field"><label for="program-type">Program type</label><select id="program-type" name="type" required><option value="RESCUE">Joint rescue mission</option><option value="SPAY_NEUTER">Community spay/neuter</option><option value="ADOPTION_DRIVE">Adoption drive</option><option value="OUTREACH">Community outreach</option><option value="ANNOUNCEMENT">Organization announcement</option></select></div>
+            <div class="form-field"><label for="program-title">Title / area</label><input id="program-title" name="title" required maxlength="120" placeholder="Neighborhood or program name"></div>
+            <div class="form-field"><label for="program-date">Event date <span class="optional-label">(required for outreach / adoption drives)</span></label><input id="program-date" name="scheduledFor" type="date"></div>
+            <div class="form-field form-field-wide"><label for="program-details">Coordination details</label><textarea id="program-details" name="details" required maxlength="2000" rows="3" placeholder="Proposed date, staffing, supplies, and municipal coordination needed"></textarea></div>
+            <button class="button button-primary" type="submit">Publish coordination item</button>
+        </form>
+    </section>
+    <section class="dashboard-panel" th:if="${currentPage == 'programs'}">
+        <div class="panel-heading"><div><p class="eyebrow">Shared operations</p><h2>Regional rescue and community programs</h2></div></div>
+        <div class="table-wrap">
+            <table class="account-table">
+                <thead><tr><th>Created</th><th>Organization</th><th>Type</th><th>Program / event date</th><th>Details</th><th>Status</th></tr></thead>
+                <tbody>
+                <tr th:each="program : ${programs}">
+                    <td th:text="${#temporals.format(program.createdAt, 'yyyy-MM-dd')}">Date</td><td th:text="${program.organizationEmail}">Organization</td>
+                    <td th:text="${#strings.replace(program.type, '_', ' ')}">Rescue</td><td><strong th:text="${program.title}">Title</strong><p class="tracking-description" th:if="${program.scheduledFor != null}" th:text="${program.scheduledFor}">Event date</p></td><td th:text="${program.details}">Details</td>
+                    <td><span class="role-badge" th:text="${program.status}">PLANNED</span><form class="table-action-form" th:action="@{/partner/programs/{id}/status(id=${program.id})}" method="post"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"><select name="status"><option value="PLANNED">Planned</option><option value="COORDINATING">Coordinating</option><option value="COMPLETE">Complete</option></select><button class="button button-small button-outline" type="submit">Update</button></form></td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(programs)}"><td colspan="6">No coordination items or announcements have been added yet.</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+    <section class="dashboard-panel" th:if="${currentPage == 'foster-care'}">
+        <div class="panel-heading"><div><p class="eyebrow">Foster care management</p><h2>Foster homes and placements</h2></div></div>
+        <form class="workflow-form foster-home-form foster-action-form" th:action="@{/partner/foster-caregivers}" method="post">
+            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+            <div class="form-field"><label for="caregiver-name">Caregiver name</label><input id="caregiver-name" name="name" required maxlength="100"></div>
+            <div class="form-field"><label for="caregiver-email">Contact email</label><input id="caregiver-email" name="contactEmail" type="email" required maxlength="254"></div>
+            <div class="form-field"><label for="caregiver-location">Area / location</label><input id="caregiver-location" name="location" required maxlength="160"></div>
+            <div class="form-field"><label for="caregiver-capacity">Hosting capacity</label><input id="caregiver-capacity" name="capacity" type="number" min="1" max="50" required></div>
+            <button class="button button-primary" type="submit">Add foster home</button>
+        </form>
+        <p class="panel-intro">New foster homes are unverified by default. Confirm the home and caregiver before marking them verified; only verified homes can receive cleared animals. Verification is partner-managed and is not ResQPaw accreditation.</p>
+        <div class="table-wrap">
+            <table class="account-table">
+                <thead><tr><th>Caregiver</th><th>Area</th><th>Contact</th><th>Capacity</th><th>Verification</th></tr></thead>
+                <tbody>
+                <tr th:each="caregiver : ${fosterCaregivers}">
+                    <td th:text="${caregiver.name}">Caregiver</td><td th:text="${caregiver.location}">Area</td>
+                    <td><a class="table-link" th:href="|mailto:${caregiver.contactEmail}|" th:text="${caregiver.contactEmail}">Email</a></td>
+                    <td th:text="|${fosterActiveCounts.get(caregiver.id)} / ${caregiver.capacity}|">0 / 1</td>
+                    <td>
+                        <span class="role-badge" th:classappend="${caregiver.verified} ? '' : 'role-badge-admin'" th:text="${caregiver.verified} ? 'VERIFIED' : 'PENDING VERIFICATION'">PENDING VERIFICATION</span>
+                        <form class="table-action-form" th:action="@{/partner/foster-caregivers/{id}/verification(id=${caregiver.id})}" method="post">
+                            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                            <input type="hidden" name="verified" th:value="${!caregiver.verified}">
+                            <button class="button button-small button-outline" type="submit" th:text="${caregiver.verified} ? 'Revoke verification' : 'Mark verified'">Verify</button>
+                        </form>
+                    </td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(fosterCaregivers)}"><td colspan="5">No foster homes have been added to the network yet.</td></tr>
+                </tbody>
+            </table>
+        </div>
+        <form class="workflow-form foster-assignment-form foster-action-form" th:action="@{/partner/foster-assignments}" method="post">
+            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+            <div class="form-field"><label for="assignment-caregiver">Verified foster home</label><select id="assignment-caregiver" name="caregiverId" required><option th:each="caregiver : ${fosterCaregivers}" th:if="${caregiver.verified and fosterActiveCounts.get(caregiver.id) < caregiver.capacity}" th:value="${caregiver.id}" th:text="|${caregiver.name} — ${fosterActiveCounts.get(caregiver.id)} / ${caregiver.capacity} spaces|">Caregiver</option></select></div>
+            <div class="form-field"><label for="assignment-animal">Cleared animal</label><select id="assignment-animal" name="animalId" required><option th:each="animal : ${fosterEligibleAnimals}" th:value="${animal.id}" th:text="|${animal.name} — ${animal.species}|">Animal</option></select></div>
+            <button class="button button-primary" type="submit" th:disabled="${#lists.isEmpty(fosterEligibleAnimals) or #lists.isEmpty(fosterCaregivers.?[verified])}">Assign to foster</button>
+        </form>
+        <div class="table-wrap">
+            <table class="account-table">
+                <thead><tr><th>Animal</th><th>Foster home</th><th>Assigned</th><th>Status</th><th>Action</th></tr></thead>
+                <tbody>
+                <tr th:each="assignment : ${fosterAssignments}">
+                    <td th:text="${assignment.animalName}">Animal</td><td th:text="${assignment.caregiverName}">Caregiver</td>
+                    <td th:text="${#temporals.format(assignment.assignedAt, 'yyyy-MM-dd')}">Date</td>
+                    <td><span class="role-badge" th:text="${assignment.status}">ACTIVE</span></td>
+                    <td><form th:if="${assignment.status == 'ACTIVE'}" th:action="@{/partner/foster-assignments/{id}/complete(id=${assignment.id})}" method="post"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"><button class="button button-small button-outline" type="submit">Complete placement</button></form><span th:if="${assignment.status == 'COMPLETED'}" th:text="${#temporals.format(assignment.completedAt, 'yyyy-MM-dd')}">Completed</span></td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(fosterAssignments)}"><td colspan="5">No foster placements yet.</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+    <div th:if="${currentPage == 'volunteers' or currentPage == 'aid'}">
+        <section class="dashboard-panel" th:if="${currentPage == 'volunteers'}">
+            <div class="panel-heading"><div><p class="eyebrow">Volunteer coordination</p><h2>Onboard volunteers</h2></div></div>
+            <form class="workflow-form" th:action="@{/partner/volunteers}" method="post">
+                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                <div class="form-field"><label for="volunteer-name">Volunteer name</label><input id="volunteer-name" name="name" required maxlength="100"></div>
+                <div class="form-field"><label for="volunteer-email">Email</label><input id="volunteer-email" name="email" type="email" required maxlength="254"></div>
+                <div class="form-field"><label for="volunteer-phone">Phone <span class="optional-label">(optional)</span></label><input id="volunteer-phone" name="phone" maxlength="40"></div>
+                <div class="form-field"><label for="volunteer-interests">Skills / interests</label><input id="volunteer-interests" name="interests" required maxlength="1000" placeholder="Transport, events, animal care"></div>
+                <button class="button button-primary" type="submit">Add volunteer</button>
+            </form>
+            <div class="table-wrap">
+                <table class="account-table">
+                    <thead><tr><th>Volunteer</th><th>Contact</th><th>Interests</th><th>Status</th><th>Update</th></tr></thead>
+                    <tbody>
+                    <tr th:each="volunteer : ${volunteers}">
+                        <td th:text="${volunteer.name}">Name</td><td><a class="table-link" th:href="|mailto:${volunteer.email}|" th:text="${volunteer.email}">Email</a><p class="tracking-description" th:if="${volunteer.phone != null}" th:text="${volunteer.phone}">Phone</p></td>
+                        <td th:text="${volunteer.interests}">Interests</td><td th:text="${volunteer.status}">PENDING</td>
+                        <td><form class="table-action-form" th:action="@{/partner/volunteers/{id}/status(id=${volunteer.id})}" method="post"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"><select name="status"><option value="PENDING" th:selected="${volunteer.status == 'PENDING'}">Pending</option><option value="ACTIVE" th:selected="${volunteer.status == 'ACTIVE'}">Active</option><option value="INACTIVE" th:selected="${volunteer.status == 'INACTIVE'}">Inactive</option></select><button class="button button-small button-outline" type="submit">Save</button></form></td>
+                    </tr>
+                    <tr th:if="${#lists.isEmpty(volunteers)}"><td colspan="5">No volunteers are on the roster yet.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+        <section class="dashboard-panel" th:if="${currentPage == 'aid'}">
+            <div class="panel-heading"><div><p class="eyebrow">Shared inventory &amp; aid pooling</p><h2>Inter-agency aid board</h2></div></div>
+            <form class="workflow-form" th:action="@{/partner/aid}" method="post">
+                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                <div class="form-field"><label for="aid-direction">Listing</label><select id="aid-direction" name="direction" required><option value="NEED">Request resources</option><option value="OFFER">Offer resources</option></select></div>
+                <div class="form-field"><label for="aid-category">Category</label><select id="aid-category" name="category" required><option>Medical supplies</option><option>Food</option><option>Transport</option><option>Shelter space</option><option>Equipment</option><option>Other</option></select></div>
+                <div class="form-field"><label for="aid-item">Item / resource</label><input id="aid-item" name="item" required maxlength="120"></div>
+                <div class="form-field"><label for="aid-quantity">Quantity / capacity</label><input id="aid-quantity" name="quantity" required maxlength="80" placeholder="e.g. 20 kits or 4 spaces"></div>
+                <div class="form-field"><label for="aid-location">Area</label><input id="aid-location" name="location" required maxlength="160"></div>
+                <div class="form-field"><label for="aid-details">Contact / details</label><input id="aid-details" name="details" required maxlength="1000"></div>
+                <button class="button button-primary" type="submit">Post to aid board</button>
+            </form>
+            <div class="aid-list">
+                <article class="aid-card" th:each="listing : ${aidListings}">
+                    <div class="application-card-heading"><strong th:text="|${listing.direction}: ${listing.item}|">Offer: Medical kits</strong><span class="role-badge" th:classappend="${listing.direction == 'NEED'} ? 'role-badge-admin'" th:text="${listing.status}">OPEN</span></div>
+                    <p th:text="|${listing.category} · ${listing.quantity} · ${listing.location}|">Medical supplies · 20 kits · North district</p>
+                    <p th:text="|${listing.details} · Posted by ${listing.organizationEmail}|">Details</p>
+                    <form th:if="${listing.status == 'OPEN'}" th:action="@{/partner/aid/{id}/status(id=${listing.id})}" method="post"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"><input type="hidden" name="status" value="RESOLVED"><button class="button button-small button-outline" type="submit">Mark resolved</button></form>
+                </article>
+                <p class="application-empty" th:if="${#lists.isEmpty(aidListings)}">No open resource offers or requests. Post a need or offer to start sharing.</p>
+            </div>
+        </section>
+    </div>
+    <div th:if="${currentPage == 'incidents' or currentPage == 'shelter'}">
+        <section class="dashboard-panel" th:if="${currentPage == 'incidents'}">
+            <div class="panel-heading"><div><p class="eyebrow">Municipal network feed</p><h2>Shared incident reports</h2></div><span class="role-badge" th:text="|${#lists.size(incidents)} reports|">0 reports</span></div>
+            <div class="table-wrap partner-incident-table-wrap"><table class="account-table partner-incident-table"><thead><tr><th>Reported</th><th>Location</th><th>Incident</th><th>Urgency</th><th>Status / dispatch</th></tr></thead><tbody>
+                <tr th:each="incident : ${incidents}">
+                    <td data-label="Reported" th:text="${#temporals.format(incident.createdAt, 'yyyy-MM-dd HH:mm')}">Date</td>
+                    <td data-label="Location"><a class="table-link" target="_blank" rel="noopener" th:href="|https://maps.google.com/?q=${incident.latitude},${incident.longitude}|" th:text="|${incident.latitude}, ${incident.longitude}|">Map</a></td>
+                    <td data-label="Incident"><span th:text="${incident.description}">Description</span><br><span th:if="${incident.reportedSpecies != null}" th:text="|Citizen-reported species: ${incident.reportedSpecies}|">Citizen-reported species</span><br><span th:text="|${incident.reporterName} · ${incident.reporterEmail}|">Reporter</span><a class="table-link" th:if="${incident.photoData != null}" th:href="@{/partner/reports/{id}/photo(id=${incident.id})}" target="_blank" rel="noopener">View evidence</a></td>
+                    <td data-label="Urgency"><span th:text="|${incident.incidentType} · ${incident.urgency}|">STRAY_SIGHTING · MEDIUM</span></td>
+                    <td data-label="Status / dispatch">
+                        <span class="role-badge" th:text="${incident.status}">PENDING</span>
+                        <form th:if="${incident.status.name() == 'PENDING' and !#lists.contains(activeIncidentIds, incident.id)}" th:action="@{/partner/incidents/{id}/deploy(id=${incident.id})}" method="post">
+                            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                            <label class="dispatch-destination-label" th:for="|dispatch-destination-${incident.id}|">Rescue destination shelter</label>
+                            <select class="dispatch-destination-input" th:id="|dispatch-destination-${incident.id}|" name="shelterId" required>
+                                <option value="">Choose a shelter</option>
+                                <option th:each="shelter : ${shelters}" th:value="${shelter.id}"
+                                        th:disabled="${shelter.availableSlots == 0}"
+                                        th:text="|${shelter.name} - ${shelter.occupancy}/${shelter.capacity} occupied, ${shelter.availableSlots} available|">Shelter - 0/10 occupied, 10 available</option>
+                            </select>
+                            <button class="button button-small button-primary" type="submit" th:disabled="${nextResponder == null}">Assign responder and destination</button>
+                        </form>
+                        <span class="field-hint" th:if="${#lists.contains(activeIncidentIds, incident.id)}">Responder decision or mission in progress</span>
+                    </td>
+                </tr>
+                <tr class="partner-incident-empty" th:if="${#lists.isEmpty(incidents)}"><td colspan="5">No incident data is available.</td></tr>
             </tbody></table></div>
         </section>
-        <section class="dashboard-panel">
+        <section class="dashboard-panel" th:if="${currentPage == 'shelter'}">
             <div class="panel-heading"><div><p class="eyebrow">Shared shelter logs</p><h2>Facility inventory</h2></div></div>
+            <div class="table-wrap"><table class="account-table">
+                <thead><tr><th>Shelter</th><th>Occupancy</th><th>Capacity</th><th>Availability</th></tr></thead>
+                <tbody>
+                <tr th:each="shelter : ${shelters}">
+                    <td th:text="${shelter.name}">Shelter name</td>
+                    <td th:text="|${shelter.occupancy} animals|">0 animals</td>
+                    <td th:text="${shelter.capacity}">0</td>
+                    <td th:text="${shelter.availableSlots > 0 ? shelter.availableSlots + (shelter.availableSlots == 1 ? ' space available' : ' spaces available') : 'Full'}">0 spaces available</td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(shelters)}"><td colspan="4">No active shelter accounts are registered.</td></tr>
+                <tr th:if="${unassignedShelterOccupancy > 0}">
+                    <td>Unassigned legacy inventory</td>
+                    <td th:text="|${unassignedShelterOccupancy} animals|">0 animals</td>
+                    <td>—</td>
+                    <td>Assign a shelter to track availability</td>
+                </tr>
+                </tbody>
+            </table></div>
             <div class="table-wrap"><table class="account-table"><thead><tr><th>Animal</th><th>Species</th><th>Intake</th><th>Length of stay</th><th>Placement</th><th>Quarantine</th><th>Vaccination / medical history</th></tr></thead><tbody>
                 <tr th:each="animal : ${animals}"><td th:text="${animal.name}">Name</td><td th:text="${animal.species}">Species</td><td th:text="${animal.intakeDate}">Date</td><td th:text="|${animal.lengthOfStayDays} days|">0 days</td><td th:text="${animal.status}">IN_CARE</td><td th:text="${animal.inQuarantine} ? 'In quarantine' : 'Cleared'">Cleared</td><td th:text="${animal.vaccinationHistory}">Medical history</td></tr>
                 <tr th:if="${#lists.isEmpty(animals)}"><td colspan="7">No shelter log entries are available.</td></tr>
             </tbody></table></div>
         </section>
+    </div>
+    <section class="dashboard-panel" th:if="${currentPage == 'deployments'}">
+        <div class="panel-heading"><div><p class="eyebrow">Dispatch audit</p><h2>Deployment history</h2></div></div>
+        <div class="table-wrap"><table class="account-table"><thead><tr><th>Sent</th><th>Incident</th><th>Responder</th><th>Decision / outcome</th><th>Notes</th></tr></thead><tbody>
+            <tr th:each="deployment : ${deployments}">
+                <td th:text="${#temporals.format(deployment.createdAt, 'yyyy-MM-dd HH:mm')}">Date</td>
+                <td th:text="|#${deployment.incident.id} · ${deployment.incident.description}|">Incident</td>
+                <td th:text="|${deployment.responderName} · ${deployment.responderEmail}|">Responder</td>
+                <td th:text="${deployment.status}">AWAITING_RESPONSE</td>
+                <td>
+                    <span th:if="${deployment.shelterDestination != null}" th:text="|Destination: ${deployment.shelterDestination}|">Destination</span>
+                    <form class="deployment-destination-form"
+                          th:if="${deployment.status.name() == 'AWAITING_RESPONSE' or deployment.status.name() == 'ACCEPTED'}"
+                          th:action="@{/partner/deployments/{id}/destination(id=${deployment.id})}" method="post">
+                        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                        <label th:for="|deployment-destination-${deployment.id}|"
+                               th:text="${deployment.shelterDestination == null ? 'Assign missing destination' : 'Update destination'}">Destination</label>
+                        <select class="dispatch-destination-input" th:id="|deployment-destination-${deployment.id}|"
+                                name="shelterId" required>
+                            <option value="">Choose a shelter</option>
+                            <option th:each="shelter : ${shelters}" th:value="${shelter.id}"
+                                    th:selected="${shelter.id == deployment.shelterAccountId}"
+                                    th:disabled="${shelter.availableSlots == 0}"
+                                    th:text="|${shelter.name} - ${shelter.occupancy}/${shelter.capacity} occupied, ${shelter.availableSlots} available|">Shelter - 0/10 occupied, 10 available</option>
+                        </select>
+                        <button class="button button-small button-outline" type="submit">Save destination</button>
+                    </form>
+                    <span th:text="${deployment.responseNote != null ? deployment.responseNote : (deployment.handoverNotes != null ? deployment.handoverNotes : '—')}">Notes</span>
+                    <details class="mission-report-history" th:if="${!#lists.isEmpty(deployment.missionReports)}">
+                        <summary>Rescue process reports</summary>
+                        <article th:each="report : ${deployment.missionReports}">
+                            <strong th:text="${#strings.replace(report.status.name(), '_', ' ')}">Status</strong>
+                            <time th:text="${#temporals.format(report.createdAt, 'yyyy-MM-dd HH:mm')}">Date</time>
+                            <p th:text="${report.reportText}">Report</p>
+                        </article>
+                    </details>
+                    <p class="tracking-description" th:if="${deployment.rescuedAnimalSpecies != null}"
+                       th:text="|Rescued: ${deployment.rescuedAnimalSpecies}, ${deployment.rescuedAnimalEstimatedAge}, ${deployment.rescuedAnimalSex != null ? deployment.rescuedAnimalSex : 'sex unknown'}, ${deployment.rescuedAnimalMarkings != null ? deployment.rescuedAnimalMarkings : 'markings not recorded'}, ${deployment.rescuedAnimalCondition}|">Rescued animal details</p>
+                </td>
+            </tr>
+            <tr th:if="${#lists.isEmpty(deployments)}"><td colspan="5">Deployment decisions and handovers will appear here.</td></tr>
+        </tbody></table></div>
+    </section>
+        </div>
     </div>
 </main>
 </body>

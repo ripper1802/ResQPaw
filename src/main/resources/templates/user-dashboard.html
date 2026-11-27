@@ -4,17 +4,19 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#faf8f5">
-    <title>Your dashboard | ResQPaw</title>
+    <title th:text="${currentPage == 'home' ? 'Your dashboard | ResQPaw' : (currentPage == 'incidents' ? 'Incident reports | ResQPaw' : (currentPage == 'adoption' ? 'Adoption | ResQPaw' : (currentPage == 'lost-found' ? 'Lost and found | ResQPaw' : 'Your profile | ResQPaw')))}">Your dashboard | ResQPaw</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&amp;family=Manrope:wght@500;600;700;800&amp;display=swap" rel="stylesheet">
     <link rel="stylesheet" th:href="@{/css/styles.css}">
 </head>
-<body class="dashboard-page">
+<body class="dashboard-page user-dashboard">
+<div th:replace="~{fragments/theme-toggle :: themeToggle}"></div>
 <header class="site-header">
-    <a class="brand" th:href="@{/}" aria-label="ResQPaw home"><span class="brand-mark" aria-hidden="true">♥</span><span>resq<span class="brand-accent">paw</span></span></a>
+    <a class="brand" th:href="@{/}" aria-label="ResQPaw home"><img class="brand-mark" th:src="@{/images/resqpaw-logo.png}" alt="ResQPaw logo" /><span>resq<span class="brand-accent">paw</span></span></a>
+    <a class="dashboard-home-link button button-small button-outline" th:href="@{/}">Home</a>
     <div class="header-actions">
-        <a class="text-link" th:href="@{/}">Visit ResQPaw</a>
+        <div th:replace="~{fragments/account-profile :: accountProfile}"></div>
         <form th:action="@{/logout}" method="post">
             <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
             <button class="button button-small button-outline" type="submit">Sign out</button>
@@ -23,32 +25,86 @@
 </header>
 <main class="dashboard-wrap">
     <section class="dashboard-heading">
-        <p class="eyebrow">Citizen / community resident</p>
-        <h1>Welcome, <span th:text="${account.name}">friend</span>!</h1>
-        <p>Report animal emergencies, follow your reports, and connect with rescue animals.</p>
+        <p class="eyebrow" th:text="${currentPage == 'home' ? 'Citizen / community resident' : (currentPage == 'incidents' ? 'Community response' : (currentPage == 'adoption' ? 'Find a companion' : (currentPage == 'lost-found' ? 'Help pets find their way home' : 'Account settings')))}">Citizen / community resident</p>
+        <h1 th:if="${currentPage == 'home'}">Welcome, <span th:text="${account.name}">friend</span>!</h1>
+        <h1 th:unless="${currentPage == 'home'}" th:text="${currentPage == 'incidents' ? 'Incident reports' : (currentPage == 'adoption' ? 'Adoption and fostering' : (currentPage == 'lost-found' ? 'Lost & found registry' : 'Your profile'))}">Your dashboard</h1>
+        <p th:text="${currentPage == 'home' ? 'Report animal emergencies, follow your reports, and connect with rescue animals.' : (currentPage == 'incidents' ? 'Submit a location-aware report and follow your incident updates.' : (currentPage == 'adoption' ? 'Explore available animals, manage applications, and connect with your community.' : (currentPage == 'lost-found' ? 'Create or search listings to help lost pets get home.' : 'Manage your account details and password.')))}">Dashboard</p>
+        <div class="current-location" th:if="${currentPage == 'incidents'}">
+            <p id="dashboard-current-location" class="field-hint" role="status" aria-live="polite">Your current location has not been shared.</p>
+            <button class="button button-small button-outline" type="button" onclick="getReportLocation()">Show my current location</button>
+            <a id="dashboard-location-map-link" class="table-link location-map-link" target="_blank" rel="noopener" hidden>Open current location in Google Maps</a>
+        </div>
     </section>
     <div class="notice notice-success" role="status" th:if="${successMessage}" th:text="${successMessage}"></div>
     <div class="notice notice-error" role="alert" th:if="${errorMessage}" th:text="${errorMessage}"></div>
-    <div class="workflow-grid">
+    <nav class="citizen-page-nav" aria-label="Citizen dashboard pages" th:unless="${currentPage == 'home'}">
+        <a th:href="@{/user/incidents}" th:classappend="${currentPage == 'incidents'} ? 'active'" th:aria-current="${currentPage == 'incidents' ? 'page' : null}"><span aria-hidden="true">📍</span><strong>Incident reports</strong><small>Report and track incidents</small></a>
+        <a th:href="@{/user/adoption}" th:classappend="${currentPage == 'adoption'} ? 'active'" th:aria-current="${currentPage == 'adoption' ? 'page' : null}"><span aria-hidden="true">🐾</span><strong>Adoption</strong><small>Find pets and applications</small></a>
+        <a th:href="@{/user/lost-found}" th:classappend="${currentPage == 'lost-found'} ? 'active'" th:aria-current="${currentPage == 'lost-found' ? 'page' : null}"><span aria-hidden="true">🔎</span><strong>Lost &amp; found</strong><small>Search or post a listing</small></a>
+        <a th:href="@{/user/profile}" th:classappend="${currentPage == 'profile'} ? 'active'" th:aria-current="${currentPage == 'profile' ? 'page' : null}"><span aria-hidden="true">👤</span><strong>Your profile</strong><small>Account and password</small></a>
+    </nav>
+    <section class="citizen-home-content" th:if="${currentPage == 'home'}">
+        <div class="home-section-heading">
+            <p class="eyebrow">Your community hub</p>
+            <h2>How can we help today?</h2>
+            <p>Choose a task to get started. You can return here anytime to reach your citizen tools.</p>
+        </div>
+        <div class="citizen-action-grid">
+            <a class="citizen-action-card" th:href="@{/user/incidents}">
+                <span class="citizen-action-icon icon-coral" aria-hidden="true">📍</span>
+                <span class="citizen-action-copy"><strong>Report an incident</strong><small>Share an animal sighting or urgent welfare concern and track its response.</small></span>
+                <span class="citizen-action-arrow" aria-hidden="true">→</span>
+            </a>
+            <a class="citizen-action-card" th:href="@{/user/adoption}">
+                <span class="citizen-action-icon icon-green" aria-hidden="true">🐾</span>
+                <span class="citizen-action-copy"><strong>Find a companion</strong><small>Browse adoptable pets, save your preferences, and follow your applications.</small></span>
+                <span class="citizen-action-arrow" aria-hidden="true">→</span>
+            </a>
+            <a class="citizen-action-card" th:href="@{/user/lost-found}">
+                <span class="citizen-action-icon icon-yellow" aria-hidden="true">🔎</span>
+                <span class="citizen-action-copy"><strong>Lost &amp; found pets</strong><small>Post a listing or search community reports to help reunite a pet.</small></span>
+                <span class="citizen-action-arrow" aria-hidden="true">→</span>
+            </a>
+            <a class="citizen-action-card" th:href="@{/user/profile}">
+                <span class="citizen-action-icon icon-green" aria-hidden="true">👤</span>
+                <span class="citizen-action-copy"><strong>Manage your profile</strong><small>Keep your account information and password up to date.</small></span>
+                <span class="citizen-action-arrow" aria-hidden="true">→</span>
+            </a>
+        </div>
+        <aside class="citizen-safety-note">
+            <strong>Animal safety reminder</strong>
+            <p>Keep a safe distance from unfamiliar or injured animals. Share the location and details with local responders rather than trying to handle the animal yourself.</p>
+        </aside>
+    </section>
+    <div class="workflow-grid" th:if="${currentPage == 'incidents'}">
         <section class="dashboard-panel">
             <div class="panel-heading">
                 <div><p class="eyebrow">Community response</p><h2>Report an animal in need</h2></div>
                 <span class="role-badge">CITIZEN</span>
             </div>
             <p class="panel-intro">Share a clear description and precise location. Only upload photos you have permission to share.</p>
-            <form class="registration-form" th:action="@{/user/reports}" method="post" enctype="multipart/form-data">
+            <form id="incident-report-form" class="registration-form" th:action="@{/user/reports}" method="post" enctype="multipart/form-data">
                 <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                <div class="form-field"><label for="incident-type">Report type</label><select id="incident-type" name="incidentType" required><option th:each="type : ${incidentTypes}" th:value="${type}" th:text="${#strings.replace(type.name(), '_', ' ')}">Stray sighting</option></select></div>
+                <div class="form-field"><label for="incident-urgency">Urgency</label><select id="incident-urgency" name="urgency" required><option th:each="level : ${incidentUrgencies}" th:value="${level}" th:text="${level}">MEDIUM</option></select></div>
+                <div class="form-field"><label for="reported-species">Animal species <span class="optional-label">(optional)</span></label><input id="reported-species" name="reportedSpecies" maxlength="80" placeholder="Dog, cat, or unknown"></div>
                 <div class="form-field">
                     <label for="report-description">What did you see?</label>
                     <textarea id="report-description" name="description" required maxlength="2000" rows="3" placeholder="Animal, condition, and helpful landmarks"></textarea>
                 </div>
-                <div class="coordinate-fields">
-                    <div class="form-field"><label for="latitude">Latitude</label><input id="latitude" name="latitude" type="number" min="-90" max="90" step="any" required></div>
-                    <div class="form-field"><label for="longitude">Longitude</label><input id="longitude" name="longitude" type="number" min="-180" max="180" step="any" required></div>
+                <input id="latitude" name="latitude" type="hidden">
+                <input id="longitude" name="longitude" type="hidden">
+                <div class="form-field location-picker">
+                    <label for="report-location">Location</label>
+                    <input id="report-location" type="search" autocomplete="off" placeholder="Search for a place or address" required aria-describedby="location-feedback">
+                    <div id="location-suggestions" class="location-suggestions" role="listbox" aria-label="Location search results" hidden></div>
                 </div>
+                <button id="location-search-button" class="button button-outline" type="button" disabled>Search places</button>
                 <button class="button button-outline location-button" type="button" onclick="getReportLocation()">Use my current location</button>
-                <p id="location-feedback" class="field-hint" aria-live="polite">You can also enter coordinates manually.</p>
-                <div class="form-field"><label for="report-photo">Photo <span class="optional-label">(optional, up to 5 MB)</span></label><input id="report-photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></div>
+                <p id="location-feedback" class="field-hint" aria-live="polite">Search for a place or use your current location.</p>
+                <a id="location-map-link" class="table-link location-map-link" target="_blank" rel="noopener" hidden>Open selected location in Google Maps</a>
+                <p class="field-hint">Your search or current location is sent to <a class="table-link" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> to find its place name.</p>
+                <div class="form-field"><label for="report-photo">Photo or short video <span class="optional-label">(optional, up to 5 MB)</span></label><input id="report-photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime"></div>
                 <button class="button button-primary form-submit" type="submit">Submit report <span aria-hidden="true">→</span></button>
             </form>
         </section>
@@ -56,14 +112,32 @@
             <div class="panel-heading"><div><p class="eyebrow">Your activity</p><h2>Incident reports</h2></div></div>
             <div class="table-wrap">
                 <table class="account-table">
-                    <thead><tr><th>Reported</th><th>Description</th><th>Location</th><th>Status</th><th>Photo</th></tr></thead>
+                    <thead><tr><th>Reference</th><th>Reported</th><th>Incident</th><th>Location</th><th>Urgency / status</th><th>Evidence</th></tr></thead>
                     <tbody>
                     <tr th:each="incident : ${incidents}">
+                        <td th:text="${incident.referenceNumber}">000001</td>
                         <td th:text="${#temporals.format(incident.createdAt, 'yyyy-MM-dd HH:mm')}">Date</td>
-                        <td th:text="${incident.description}">Incident description</td>
-                        <td><a class="table-link" target="_blank" rel="noopener" th:href="|https://maps.google.com/?q=${incident.latitude},${incident.longitude}|" th:text="|${incident.latitude}, ${incident.longitude}|">Map</a></td>
-                        <td><span class="role-badge" th:text="${incident.status}">PENDING</span></td>
-                        <td><a th:if="${incident.photoData != null}" class="table-link" th:href="@{/user/reports/{id}/photo(id=${incident.id})}">View</a><span th:unless="${incident.photoData != null}">—</span></td>
+                        <td><span class="role-badge" th:text="${#strings.replace(incident.incidentType.name(), '_', ' ')}">STRAY SIGHTING</span><p class="tracking-description" th:text="${incident.description}">Incident description</p><p class="tracking-description" th:if="${incident.reportedSpecies != null}" th:text="|Reported species: ${incident.reportedSpecies}|">Reported species</p></td>
+                        <td><a class="table-link incident-location-link" target="_blank" rel="noopener" th:href="|https://maps.google.com/?q=${incident.latitude},${incident.longitude}|" th:attr="data-latitude=${incident.latitude},data-longitude=${incident.longitude}">Looking up place name…</a></td>
+                        <td>
+                            <span class="role-badge" th:text="${incident.status}">PENDING</span>
+                            <span class="urgency-label" th:classappend="${incident.urgency.name() == 'CRITICAL' ? 'urgency-critical' : (incident.urgency.name() == 'HIGH' ? 'urgency-high' : '')}" th:text="${incident.urgency}">MEDIUM</span>
+                            <progress class="incident-progress"
+                                      max="6"
+                                      th:value="${incident.status.name() == 'PENDING' ? 1 : (incident.status.name() == 'DISPATCHED' ? 2 : (incident.status.name() == 'EN_ROUTE' ? 3 : (incident.status.name() == 'ANIMAL_SECURED' ? 4 : (incident.status.name() == 'TRANSPORTING_TO_SHELTER' ? 5 : 6))))}"
+                                      th:attr="aria-label=|Incident progress: ${incident.status}|">1 of 6</progress>
+                            <ol class="status-timeline">
+                                <li th:each="event : ${incident.statusHistory}">
+                                    <strong th:text="${#strings.replace(event.status.name(), '_', ' ')}">REPORTED</strong>
+                                    <time th:text="${#temporals.format(event.changedAt, 'MMM d, HH:mm')}">Date</time>
+                                </li>
+                                <li th:if="${#lists.isEmpty(incident.statusHistory)}">
+                                    <strong th:text="${#strings.replace(incident.status.name(), '_', ' ')}">REPORTED</strong>
+                                    <time th:text="${#temporals.format(incident.createdAt, 'MMM d, HH:mm')}">Date</time>
+                                </li>
+                            </ol>
+                        </td>
+                        <td><a th:if="${incident.photoData != null}" class="table-link" th:href="@{/user/reports/{id}/photo(id=${incident.id})}" target="_blank" rel="noopener">View media</a><span th:unless="${incident.photoData != null}">—</span></td>
                     </tr>
                     <tr th:if="${#lists.isEmpty(incidents)}"><td colspan="5">Your reports will appear here as you submit them.</td></tr>
                     </tbody>
@@ -71,65 +145,166 @@
             </div>
         </section>
     </div>
-    <section class="dashboard-panel">
+    <section id="available-pets" class="dashboard-panel" th:if="${currentPage == 'adoption'}">
         <div class="panel-heading"><div><p class="eyebrow">Find a companion</p><h2>Available for adoption or fostering</h2></div></div>
-        <form class="compatibility-filter" th:action="@{/user/dashboard}" method="get">
-            <fieldset><legend>Filter by compatibility</legend>
-                <label class="filter-option" th:each="tag : ${compatibilityOptions}"><input type="checkbox" name="compatibility" th:value="${tag}" th:checked="${selectedCompatibility.contains(tag)}"><span th:text="${tag.label}">Good with children</span></label>
-            </fieldset>
-            <button class="button button-small button-outline" type="submit">Apply filters</button>
-            <a class="table-link" th:href="@{/user/dashboard}">Clear</a>
-        </form>
-        <p class="panel-intro">Pets without a recorded compatibility profile remain visible; contact the shelter for details.</p>
         <p class="panel-intro" th:if="${#lists.isEmpty(availableAnimals)}">There are no animals listed for applications right now. Please check again soon.</p>
-        <div class="table-wrap" th:if="${!#lists.isEmpty(availableAnimals)}">
-            <table class="account-table">
-                <thead><tr><th>Name</th><th>Species</th><th>Length of stay</th><th>Quarantine</th></tr></thead>
-                <tbody><tr th:each="animal : ${availableAnimals}">
-                    <td th:text="${animal.name}">Name</td><td th:text="${animal.species}">Species</td>
-                    <td th:text="|${animal.lengthOfStayDays} days|">0 days</td>
-                    <td th:text="${animal.inQuarantine} ? 'In quarantine' : 'Cleared'">Cleared</td>
-                </tr></tbody>
-            </table>
+        <form class="preference-form" th:action="@{/user/preferences}" method="post">
+            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+            <fieldset>
+                <legend>Tell us what kind of companion fits your life</legend>
+                <div class="preference-fields">
+                    <label>Species<select name="species"><option value="">Any</option><option value="DOG" th:selected="${account.preferredSpecies == 'DOG'}">Dog</option><option value="CAT" th:selected="${account.preferredSpecies == 'CAT'}">Cat</option><option value="ANY" th:selected="${account.preferredSpecies == 'ANY'}">Other / open</option></select></label>
+                    <label>Age<select name="ageGroup"><option value="">Any age</option><option value="PUPPY_KITTEN" th:selected="${account.preferredAgeGroup == 'PUPPY_KITTEN'}">Puppy / kitten</option><option value="YOUNG" th:selected="${account.preferredAgeGroup == 'YOUNG'}">Young</option><option value="ADULT" th:selected="${account.preferredAgeGroup == 'ADULT'}">Adult</option></select></label>
+                    <label>Breed<input name="breed" maxlength="80" th:value="${account.preferredBreed}" placeholder="Any breed"></label>
+                    <label>Temperament<select name="temperament"><option value="">Any temperament</option><option th:each="tag : ${compatibilityOptions}" th:value="${tag}" th:text="${tag.label}" th:selected="${account.preferredTemperament == tag.name()}">Good with children</option></select></label>
+                </div>
+            </fieldset>
+            <button class="button button-small button-outline" type="submit">Save my preferences</button>
+        </form>
+        <p class="panel-intro">Recommendations are ranked by your saved preferences. Please confirm details with the shelter.</p>
+        <div class="pet-match-grid" th:if="${!#lists.isEmpty(availableAnimals)}">
+            <article class="pet-match-card" th:each="animal : ${availableAnimals}">
+                <span class="pet-match-icon" aria-hidden="true">✳</span>
+                <div>
+                    <h3 th:text="${animal.name}">Name</h3>
+                    <p th:text="|${animal.species}${animal.breed != null ? ' · ' + animal.breed : ''}|">Species</p>
+                    <span class="pet-match-detail" th:text="|${animal.ageGroup != null ? animal.ageGroup : 'Age not listed'} · ${animal.size != null ? animal.size : 'Size not listed'}|">Age and size</span><br>
+                    <span class="pet-match-detail" th:text="|In care for ${animal.lengthOfStayDays} days|">In care for 0 days</span>
+                </div>
+                <span class="role-badge" th:text="${animal.inQuarantine} ? 'IN QUARANTINE' : 'CLEARED'">CLEARED</span>
+            </article>
         </div>
         <form class="registration-form adoption-form" th:if="${!#lists.isEmpty(availableAnimals)}" th:action="@{/user/adoptions}" method="post">
             <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
             <div class="form-field"><label for="animal-name">Animal</label><select id="animal-name" name="animalId" required><option th:each="animal : ${availableAnimals}" th:value="${animal.id}" th:text="|${animal.name} — ${animal.species}|">Animal</option></select></div>
             <div class="form-field"><label for="application-type">I am interested in</label><select id="application-type" name="type" required><option value="ADOPTION">Adoption</option><option value="FOSTER">Fostering</option></select></div>
-            <div class="form-field"><label for="compatibility-notes">Tell the shelter about your home and pet experience</label><textarea id="compatibility-notes" name="compatibilityNotes" required maxlength="2000" rows="3"></textarea></div>
-            <button class="button button-primary form-submit" type="submit">Send inquiry <span aria-hidden="true">→</span></button>
+            <div class="form-field"><label for="household-details">Who lives in your home? Include children and other pets.</label><textarea id="household-details" name="householdDetails" required maxlength="1000" rows="2"></textarea></div>
+            <div class="form-field"><label for="pet-experience">Your pet-care experience and plan</label><textarea id="pet-experience" name="petExperience" required maxlength="1000" rows="2"></textarea></div>
+            <div class="form-field"><label for="compatibility-notes">What makes this pet a good fit?</label><textarea id="compatibility-notes" name="compatibilityNotes" required maxlength="2000" rows="3"></textarea></div>
+            <div class="form-field"><label for="meet-greet-at">Propose a meet-and-greet time <span class="optional-label">(optional)</span></label><input id="meet-greet-at" name="meetGreetAt" type="datetime-local"></div>
+            <div class="form-field"><label for="meet-greet-format">Meet-and-greet format</label><select id="meet-greet-format" name="meetGreetFormat"><option value="">Choose if scheduling</option><option value="ONLINE">Virtual</option><option value="IN_PERSON">In person</option></select></div>
+            <button class="button button-primary form-submit" type="submit">Submit adoption application <span aria-hidden="true">→</span></button>
         </form>
     </section>
-    <section class="dashboard-panel">
+    <section class="dashboard-panel" th:if="${currentPage == 'adoption'}">
         <div class="panel-heading"><div><p class="eyebrow">Your applications</p><h2>Adoption and fostering inquiries</h2></div></div>
         <div class="table-wrap">
             <table class="account-table">
-                <thead><tr><th>Submitted</th><th>Animal</th><th>Type</th><th>Compatibility notes</th><th>Status</th></tr></thead>
+                <thead><tr><th>Submitted</th><th>Animal</th><th>Type / screening</th><th>Meet-and-greet</th><th>Progress history</th></tr></thead>
                 <tbody>
                 <tr th:each="inquiry : ${applications}">
                     <td th:text="${#temporals.format(inquiry.createdAt, 'yyyy-MM-dd')}">Date</td><td th:text="${inquiry.animalName}">Animal</td>
-                    <td th:text="${inquiry.type}">ADOPTION</td><td th:text="${inquiry.compatibilityNotes}">Notes</td>
-                    <td><span class="role-badge" th:text="${inquiry.status}">SUBMITTED</span></td>
+                    <td><span class="role-badge" th:text="${inquiry.type}">ADOPTION</span><p class="tracking-description" th:text="${inquiry.compatibilityNotes}">Notes</p></td>
+                    <td th:text="${inquiry.meetGreetAt != null ? #temporals.format(inquiry.meetGreetAt, 'MMM d, yyyy HH:mm') + ' · ' + inquiry.meetGreetFormat : 'Not scheduled'}">Not scheduled</td>
+                    <td><span class="role-badge" th:text="${#strings.replace(inquiry.stage.name(), '_', ' ')}">SUBMITTED</span><ol class="status-timeline"><li th:each="event : ${inquiry.statusHistory}"><strong th:text="${#strings.replace(event.stage.name(), '_', ' ')}">SUBMITTED</strong><time th:text="${#temporals.format(event.changedAt, 'MMM d, HH:mm')}">Date</time></li><li th:if="${#lists.isEmpty(inquiry.statusHistory)}"><strong th:text="${#strings.replace(inquiry.stage.name(), '_', ' ')}">SUBMITTED</strong><time th:text="${#temporals.format(inquiry.createdAt, 'MMM d, HH:mm')}">Date</time></li></ol></td>
                 </tr>
                 <tr th:if="${#lists.isEmpty(applications)}"><td colspan="5">No adoption or fostering inquiries yet.</td></tr>
                 </tbody>
             </table>
         </div>
     </section>
-    <section class="dashboard-panel education-panel">
+    <section class="dashboard-panel education-panel" th:if="${currentPage == 'lost-found'}">
+        <div class="panel-heading"><div><p class="eyebrow">Help pets find their way home</p><h2>Lost &amp; found pet registry</h2></div></div>
+        <p class="panel-intro">Post a lost or found pet with a last-seen location. Your contact email is shown publicly so neighbors can reach you.</p>
+        <form class="workflow-form registry-form" th:action="@{/user/lost-found}" method="post" enctype="multipart/form-data">
+            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+            <div class="form-field"><label for="registry-status">Listing type</label><select id="registry-status" name="status" required><option th:each="status : ${lostFoundStatuses}" th:value="${status}" th:text="${status.name() == 'LOST' ? 'Lost pet' : 'Found pet'}">Lost pet</option></select></div>
+            <div class="form-field"><label for="registry-name">Pet name or description</label><input id="registry-name" name="name" required maxlength="80"></div>
+            <div class="form-field"><label for="registry-species">Species</label><input id="registry-species" name="species" required maxlength="50" placeholder="Dog, cat, etc."></div>
+            <div class="form-field"><label for="registry-breed">Breed <span class="optional-label">(optional)</span></label><input id="registry-breed" name="breed" maxlength="80"></div>
+            <div class="form-field"><label for="registry-location">Last seen near</label><input id="registry-location" name="lastSeenLocation" required maxlength="300" placeholder="Neighborhood, street, or landmark"></div>
+            <div class="form-field"><label for="registry-date">Last seen date</label><input id="registry-date" name="lastSeenDate" type="date" required th:max="${today}" th:value="${today}"></div>
+            <div class="coordinate-fields form-field-wide">
+                <div class="form-field"><label for="registry-latitude">Latitude <span class="optional-label">(optional)</span></label><input id="registry-latitude" name="latitude" type="number" step="any" min="-90" max="90"></div>
+                <div class="form-field"><label for="registry-longitude">Longitude <span class="optional-label">(optional)</span></label><input id="registry-longitude" name="longitude" type="number" step="any" min="-180" max="180"></div>
+            </div>
+            <div class="form-field form-field-wide"><label for="registry-description">Distinctive details</label><textarea id="registry-description" name="description" required maxlength="2000" rows="3" placeholder="Color, collar, markings, and other helpful details"></textarea></div>
+            <div class="form-field"><label for="registry-email">Public contact email</label><input id="registry-email" name="publicContactEmail" type="email" required maxlength="254" th:value="${account.email}"></div>
+            <div class="form-field"><label for="registry-photo">Pet photo <span class="optional-label">(optional, up to 5 MB)</span></label><input id="registry-photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></div>
+            <button class="button button-primary form-submit" type="submit">Post listing <span aria-hidden="true">→</span></button>
+        </form>
+        <div class="registry-toolbar">
+            <label for="registry-search">Search active listings</label>
+            <input id="registry-search" type="search" placeholder="Pet name, species, or location">
+            <select id="registry-filter" aria-label="Filter by listing type"><option value="">All active listings</option><option value="LOST">Lost pets</option><option value="FOUND">Found pets</option></select>
+        </div>
+        <div class="registry-grid">
+            <article class="registry-card" th:each="pet : ${lostFoundPets}" th:attr="data-search=${#strings.toLowerCase(pet.name + ' ' + pet.species + ' ' + pet.lastSeenLocation)},data-status=${pet.status}">
+                <img th:if="${pet.photoData != null}" th:src="@{/user/lost-found/{id}/photo(id=${pet.id})}" alt="Pet listing photo">
+                <div class="registry-card-content">
+                    <div class="application-card-heading"><strong th:text="${pet.name}">Pet</strong><span class="role-badge" th:classappend="${pet.status.name() == 'LOST'} ? 'role-badge-admin'" th:text="${pet.status}">LOST</span></div>
+                    <p th:text="|${pet.species}${pet.breed != null ? ' · ' + pet.breed : ''}|">Species</p>
+                    <p th:text="${pet.description}">Pet details</p>
+                    <p class="pet-match-detail" th:text="|Last seen ${#temporals.format(pet.lastSeenDate, 'MMM d, yyyy')} near ${pet.lastSeenLocation}|">Location</p>
+                    <a class="table-link" th:if="${pet.latitude != null and pet.longitude != null}" target="_blank" rel="noopener" th:href="|https://maps.google.com/?q=${pet.latitude},${pet.longitude}|">Open map</a>
+                    <a class="registry-contact" th:href="|mailto:${pet.publicContactEmail}|">Contact listing owner</a>
+                    <form th:if="${pet.ownerEmail == account.email and pet.status.name() != 'REUNITED'}" th:action="@{/user/lost-found/{id}/reunited(id=${pet.id})}" method="post">
+                        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                        <button class="button button-small button-outline" type="submit">Mark reunited</button>
+                    </form>
+                </div>
+            </article>
+            <p class="application-empty" th:if="${#lists.isEmpty(lostFoundPets)}">No lost or found pet listings yet. Your post will help neighbors look out for one another.</p>
+        </div>
+    </section>
+    <section id="community-forum" class="dashboard-panel" th:if="${currentPage == 'adoption'}">
+        <div class="panel-heading"><div><p class="eyebrow">Neighbors helping neighbors</p><h2>Community forum</h2></div></div>
+        <p class="panel-intro">Share care tips, ask questions, and join community discussions. Health replies are community information, not a substitute for professional veterinary care.</p>
+        <form class="workflow-form forum-form" th:action="@{/user/forum}" method="post">
+            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+            <div class="form-field"><label for="forum-category">Topic</label><select id="forum-category" name="category" required><option th:each="category : ${forumCategories}" th:value="${category}" th:text="${#strings.replace(category.name(), '_', ' ')}">Pet care</option></select></div>
+            <div class="form-field"><label for="forum-title">Discussion title</label><input id="forum-title" name="title" required maxlength="120" placeholder="What would you like to discuss?"></div>
+            <div class="form-field form-field-wide"><label for="forum-body">Your post</label><textarea id="forum-body" name="body" required maxlength="4000" rows="3"></textarea></div>
+            <button class="button button-primary" type="submit">Start a discussion</button>
+        </form>
+        <div class="forum-feed">
+            <article class="forum-card" th:each="post : ${forumPosts}">
+                <div class="forum-card-meta"><span class="role-badge" th:text="${#strings.replace(post.category.name(), '_', ' ')}">PET CARE</span><span th:text="|${post.authorName} · ${#temporals.format(post.createdAt, 'MMM d')}|">Community member · Date</span></div>
+                <h3 th:text="${post.title}">Discussion title</h3>
+                <p th:text="${post.body}">Discussion</p>
+                <div class="forum-replies" th:if="${!#lists.isEmpty(post.replies)}">
+                    <article th:each="reply : ${post.replies}">
+                        <strong th:text="${reply.authorName}">Community member</strong>
+                        <time th:text="${#temporals.format(reply.createdAt, 'MMM d, HH:mm')}">Date</time>
+                        <p th:text="${reply.body}">Reply</p>
+                    </article>
+                </div>
+                <form class="forum-reply-form" th:action="@{/user/forum/{id}/replies(id=${post.id})}" method="post">
+                    <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                    <label class="visually-hidden" th:for="|reply-${post.id}|">Reply to this discussion</label>
+                    <input th:id="|reply-${post.id}|" name="body" required maxlength="2000" placeholder="Add a helpful reply">
+                    <button class="button button-small button-outline" type="submit">Reply</button>
+                </form>
+            </article>
+            <p class="application-empty" th:if="${#lists.isEmpty(forumPosts)}">No discussions yet. Start a conversation with your community.</p>
+        </div>
+    </section>
+    <section class="dashboard-panel education-panel" th:if="${currentPage == 'adoption'}">
         <div class="panel-heading"><div><p class="eyebrow">Community care</p><h2>Safety and responsible pet ownership</h2></div></div>
         <div class="education-grid">
             <article><h3>Rabies safety</h3><p>Do not approach or handle an unfamiliar, injured, or unusually behaving animal. Keep people and pets at a safe distance and contact local animal control or a veterinarian. If bitten or scratched, wash the wound with soap and running water and seek prompt medical care.</p></article>
             <article><h3>Care for neighborhood pets</h3><p>Keep pets vaccinated and identified, use a leash in public, provide clean water and shelter, and arrange regular veterinary care. Contact local animal welfare services for advice on humane, community-based support.</p></article>
         </div>
     </section>
-    <section class="dashboard-panel">
+    <section class="dashboard-panel profile-panel" th:if="${currentPage == 'profile'}">
         <div class="panel-heading">
             <div>
                 <p class="eyebrow">Account settings</p>
                 <h2>Your profile</h2>
             </div>
             <span class="role-badge">CITIZEN</span>
+        </div>
+        <div class="profile-picture-display">
+            <img class="profile-picture-preview"
+                 th:src="@{/account/profile-picture/{id}(id=${currentAccount.id})}"
+                 th:alt="|${currentAccount.name}'s profile picture|">
+            <form class="profile-picture-upload-form" th:action="@{/user/profile-picture}" method="post" enctype="multipart/form-data">
+                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                <input class="visually-hidden" id="profile-picture-profile-upload" type="file" name="picture"
+                       accept="image/png,image/jpeg" required aria-label="Choose profile picture"
+                       onchange="this.form.submit()">
+                <label class="button button-small button-outline" for="profile-picture-profile-upload">Change photo</label>
+            </form>
         </div>
         <div class="notice notice-success" role="status" th:if="${updated}">Your profile was updated.</div>
         <form class="registration-form" th:action="@{/user/profile}" th:object="${profileForm}" method="post">
@@ -159,22 +334,280 @@
     </section>
 </main>
 <script>
+if (document.getElementById("incident-report-form")) {
+    const latitudeInput = document.getElementById("latitude");
+    const longitudeInput = document.getElementById("longitude");
+    const locationInput = document.getElementById("report-location");
+    const locationMapLink = document.getElementById("location-map-link");
+    const locationSuggestions = document.getElementById("location-suggestions");
+    const locationFeedback = document.getElementById("location-feedback");
+    const locationSearchButton = document.getElementById("location-search-button");
+    const dashboardCurrentLocation = document.getElementById("dashboard-current-location");
+    const dashboardLocationMapLink = document.getElementById("dashboard-location-map-link");
+    let searchController;
+    let nominatimQueue = Promise.resolve();
+    let lastNominatimRequest = 0;
+
+    function fetchNominatim(url, options = {}) {
+        const request = nominatimQueue.then(async () => {
+            const wait = Math.max(0, 1100 - (Date.now() - lastNominatimRequest));
+            if (wait > 0) {
+                await new Promise(resolve => setTimeout(resolve, wait));
+            }
+            if (options.signal?.aborted) {
+                throw new DOMException("The location request was cancelled.", "AbortError");
+            }
+            lastNominatimRequest = Date.now();
+            return fetch(url, options);
+        });
+        nominatimQueue = request.catch(() => {});
+        return request;
+    }
+
+    function getPlaceName(result) {
+        const address = result.address || {};
+        return result.name
+            || address.amenity
+            || address.shop
+            || address.tourism
+            || address.leisure
+            || address.road
+            || address.neighbourhood
+            || address.suburb
+            || address.village
+            || address.town
+            || address.city
+            || address.municipality
+            || address.county
+            || result.display_name;
+    }
+
+    async function resolveIncidentLocations() {
+        const links = document.querySelectorAll(".incident-location-link");
+        for (const link of links) {
+            const url = new URL("https://nominatim.openstreetmap.org/reverse");
+            url.search = new URLSearchParams({
+                format: "jsonv2",
+                lat: link.dataset.latitude,
+                lon: link.dataset.longitude,
+                zoom: "18",
+                addressdetails: "1"
+            });
+            try {
+                const response = await fetchNominatim(url);
+                if (!response.ok) {
+                    throw new Error(`Location lookup failed with status ${response.status}.`);
+                }
+                const result = await response.json();
+                const placeName = getPlaceName(result);
+                if (!placeName) {
+                    throw new Error("No readable place name was returned.");
+                }
+                link.textContent = placeName;
+            } catch (error) {
+                console.error("Could not look up an incident location.", error);
+                link.textContent = "Place name unavailable";
+                link.setAttribute("aria-label", "Place name unavailable. Open incident location in Google Maps.");
+            }
+        }
+    }
+
+    resolveIncidentLocations();
+
+    function setSelectedLocation(label, latitude, longitude) {
+        latitudeInput.value = latitude;
+        longitudeInput.value = longitude;
+        locationInput.value = label;
+        locationInput.setCustomValidity("");
+        locationMapLink.href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${latitude},${longitude}`)}`;
+        locationMapLink.hidden = false;
+        locationSuggestions.replaceChildren();
+        locationSuggestions.hidden = true;
+        locationFeedback.textContent = `Selected location: ${label}`;
+    }
+
+    function showLocationResults(results) {
+        locationSuggestions.replaceChildren();
+        for (const result of results) {
+            const button = document.createElement("button");
+            button.className = "location-suggestion";
+            button.type = "button";
+            button.setAttribute("role", "option");
+            button.textContent = result.display_name;
+            button.addEventListener("click", () => setSelectedLocation(
+                result.display_name,
+                result.lat,
+                result.lon
+            ));
+            locationSuggestions.append(button);
+        }
+        locationSuggestions.hidden = results.length === 0;
+    }
+
+    async function searchLocations(query) {
+        searchController?.abort();
+        const controller = new AbortController();
+        searchController = controller;
+        locationSearchButton.disabled = true;
+        locationFeedback.textContent = "Searching places…";
+        try {
+            const url = new URL("https://nominatim.openstreetmap.org/search");
+            url.search = new URLSearchParams({ format: "jsonv2", limit: "5", q: query });
+            const response = await fetchNominatim(url, { signal: controller.signal });
+            if (!response.ok) {
+                throw new Error(`Location search failed with status ${response.status}.`);
+            }
+            const results = await response.json();
+            showLocationResults(results);
+            locationFeedback.textContent = results.length
+                ? "Choose a location from the results."
+                : "No matching places found. Try a more specific search.";
+        } catch (error) {
+            if (error.name === "AbortError") return;
+            console.error("Location search failed.", error);
+            locationSuggestions.hidden = true;
+            locationFeedback.textContent = "Location search is unavailable right now. Try again or use your current location.";
+        } finally {
+            if (searchController === controller) {
+                locationSearchButton.disabled = locationInput.value.trim().length < 3;
+            }
+        }
+    }
+
+    locationInput.addEventListener("input", () => {
+        searchController?.abort();
+        locationSearchButton.disabled = locationInput.value.trim().length < 3;
+        latitudeInput.value = "";
+        longitudeInput.value = "";
+        locationMapLink.hidden = true;
+        locationMapLink.removeAttribute("href");
+        locationSuggestions.hidden = true;
+        if (locationInput.value.trim().length < 3) {
+            locationFeedback.textContent = "Enter at least 3 characters to search for a place.";
+        } else {
+            locationFeedback.textContent = "Select Search places to find a matching location.";
+        }
+    });
+
+    locationSearchButton.addEventListener("click", () => {
+        const query = locationInput.value.trim();
+        if (query.length >= 3) {
+            searchLocations(query);
+        }
+    });
+
+    document.getElementById("incident-report-form").addEventListener("submit", event => {
+        if (!latitudeInput.value || !longitudeInput.value) {
+            event.preventDefault();
+            locationInput.setCustomValidity("Choose a location from the search results or use your current location.");
+            locationInput.reportValidity();
+        }
+    });
+
     function getReportLocation() {
-        const feedback = document.getElementById("location-feedback");
+        dashboardLocationMapLink.hidden = true;
+        dashboardLocationMapLink.removeAttribute("href");
         if (!navigator.geolocation) {
-            feedback.textContent = "Location is not available in this browser. Enter coordinates manually.";
+            locationFeedback.textContent = "Location is not available in this browser. Search for a place instead.";
+            dashboardCurrentLocation.textContent = "Location is not available in this browser.";
             return;
         }
-        feedback.textContent = "Requesting your location…";
+        searchController?.abort();
+        latitudeInput.value = "";
+        longitudeInput.value = "";
+        locationInput.value = "";
+        locationMapLink.hidden = true;
+        locationMapLink.removeAttribute("href");
+        locationSuggestions.hidden = true;
+        locationInput.setCustomValidity("");
+        locationFeedback.textContent = "Requesting your current location…";
+        dashboardCurrentLocation.textContent = "Requesting your current location…";
         navigator.geolocation.getCurrentPosition(
-            position => {
-                document.getElementById("latitude").value = position.coords.latitude;
-                document.getElementById("longitude").value = position.coords.longitude;
-                feedback.textContent = "Location added. Check it before submitting.";
+            async position => {
+                const latitude = position.coords.latitude;
+                const longitude = position.coords.longitude;
+                locationFeedback.textContent = "Looking up the current place…";
+                dashboardCurrentLocation.textContent = "Looking up your current place…";
+                try {
+                    const url = new URL("https://nominatim.openstreetmap.org/reverse");
+                    url.search = new URLSearchParams({
+                        format: "jsonv2",
+                        lat: latitude,
+                        lon: longitude,
+                        zoom: "18",
+                        addressdetails: "1"
+                    });
+                    const response = await fetchNominatim(url);
+                    if (!response.ok) {
+                        throw new Error(`Location lookup failed with status ${response.status}.`);
+                    }
+                    const result = await response.json();
+                    if (!result.display_name) {
+                        throw new Error("No readable place name was returned.");
+                    }
+                    setSelectedLocation(result.display_name, latitude, longitude);
+                    dashboardCurrentLocation.textContent = `Current location: ${result.display_name}`;
+                    dashboardLocationMapLink.href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${latitude},${longitude}`)}`;
+                    dashboardLocationMapLink.hidden = false;
+                } catch (error) {
+                    console.error("Could not look up the current location.", error);
+                    locationFeedback.textContent = "Your current place could not be looked up. Search for a place instead.";
+                    dashboardCurrentLocation.textContent = "Your current location was found, but its place name could not be looked up.";
+                    dashboardLocationMapLink.href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${latitude},${longitude}`)}`;
+                    dashboardLocationMapLink.hidden = false;
+                }
             },
-            () => feedback.textContent = "Could not access your location. Check browser permissions or enter it manually."
+            error => {
+                const messages = {
+                    1: "Location permission was denied. Allow location access or search for a place.",
+                    2: "Your current location could not be determined. Try again or search for a place.",
+                    3: "The location request timed out. Try again or search for a place."
+                };
+                const message = messages[error.code] || "Could not access your location. Check browser permissions or search for a place.";
+                locationFeedback.textContent = message;
+                dashboardCurrentLocation.textContent = message;
+            },
+            { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
         );
     }
+}
+
+    const registryForm = document.querySelector(".registry-form");
+    if (registryForm) {
+        const registryLatitude = document.getElementById("registry-latitude");
+        const registryLongitude = document.getElementById("registry-longitude");
+        registryForm.addEventListener("submit", event => {
+            const oneCoordinateMissing = Boolean(registryLatitude.value) !== Boolean(registryLongitude.value);
+            registryLatitude.setCustomValidity(oneCoordinateMissing ? "Enter both coordinates or leave both blank." : "");
+            registryLongitude.setCustomValidity(oneCoordinateMissing ? "Enter both coordinates or leave both blank." : "");
+            if (oneCoordinateMissing) {
+                event.preventDefault();
+                registryLatitude.reportValidity();
+            }
+        });
+
+        const registrySearch = document.getElementById("registry-search");
+        const registryFilter = document.getElementById("registry-filter");
+        function filterRegistryListings() {
+            const query = registrySearch.value.trim().toLowerCase();
+            const selectedStatus = registryFilter.value;
+            document.querySelectorAll(".registry-card").forEach(card => {
+                const active = card.dataset.status !== "REUNITED";
+                const matchesQuery = card.dataset.search.includes(query);
+                const matchesStatus = !selectedStatus || card.dataset.status === selectedStatus;
+                card.hidden = !active || !matchesQuery || !matchesStatus;
+            });
+        }
+        registrySearch.addEventListener("input", filterRegistryListings);
+        registryFilter.addEventListener("change", filterRegistryListings);
+    }
+
+    const meetGreetAt = document.getElementById("meet-greet-at");
+    const meetGreetFormat = document.getElementById("meet-greet-format");
+    if (meetGreetAt) meetGreetAt.addEventListener("change", () => {
+        meetGreetFormat.required = Boolean(meetGreetAt.value);
+        if (!meetGreetAt.value) meetGreetFormat.value = "";
+    });
 </script>
 </body>
 </html>

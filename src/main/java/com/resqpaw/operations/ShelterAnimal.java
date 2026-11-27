@@ -29,6 +29,15 @@ public class ShelterAnimal {
     @Column(nullable = false, length = 50)
     private String species;
 
+    @Column(length = 80)
+    private String breed;
+
+    @Column(name = "age_group", length = 24)
+    private String ageGroup;
+
+    @Column(name = "animal_size", length = 24)
+    private String size;
+
     @Column(nullable = false, length = 254)
     private String intakeSource;
 
@@ -49,6 +58,9 @@ public class ShelterAnimal {
 
     @Column(nullable = false, length = 16)
     private ShelterStatus status = ShelterStatus.IN_CARE;
+
+    @Column(name = "shelter_account_id")
+    private Long shelterAccountId;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -95,6 +107,10 @@ public class ShelterAnimal {
         return species;
     }
 
+    public String getBreed() { return breed; }
+    public String getAgeGroup() { return ageGroup; }
+    public String getSize() { return size; }
+
     public String getIntakeSource() {
         return intakeSource;
     }
@@ -135,6 +151,14 @@ public class ShelterAnimal {
         return status;
     }
 
+    public Long getShelterAccountId() {
+        return shelterAccountId;
+    }
+
+    public void assignToShelter(Long shelterAccountId) {
+        this.shelterAccountId = shelterAccountId;
+    }
+
     public long getLengthOfStayDays() {
         return ChronoUnit.DAYS.between(intakeDate, LocalDate.now());
     }
@@ -150,6 +174,12 @@ public class ShelterAnimal {
 
     public void setAvailable(boolean available) {
         this.available = available;
+    }
+
+    public void updateAdoptionDetails(String breed, String ageGroup, String size) {
+        this.breed = breed;
+        this.ageGroup = ageGroup;
+        this.size = size;
     }
 
     public void updateStatus(ShelterStatus status) {

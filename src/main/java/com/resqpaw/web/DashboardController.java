@@ -7,6 +7,10 @@ import com.resqpaw.account.AccountRegistrationForm;
 import com.resqpaw.account.DuplicateEmailException;
 import com.resqpaw.account.InvalidCurrentPasswordException;
 import com.resqpaw.operations.AnimalCompatibility;
+import com.resqpaw.operations.ForumCategory;
+import com.resqpaw.operations.IncidentType;
+import com.resqpaw.operations.IncidentUrgency;
+import com.resqpaw.operations.LostFoundStatus;
 import com.resqpaw.operations.OperationsService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -66,24 +70,97 @@ public class DashboardController {
 
     @GetMapping("/user/dashboard")
     public String userDashboard(
-            @RequestParam(required = false) String updated,
+            @AuthenticationPrincipal UserDetails userDetails,
+            Model model) {
+        return renderCitizenPage("home", userDetails, model, false, null);
+    }
+
+    @GetMapping("/user/incidents")
+    public String citizenIncidents(
+            @AuthenticationPrincipal UserDetails userDetails,
+            Model model) {
+        return renderCitizenPage("incidents", userDetails, model, false, null);
+    }
+
+    @GetMapping("/user/adoption")
+    public String citizenAdoption(
             @RequestParam(required = false) java.util.List<AnimalCompatibility> compatibility,
             @AuthenticationPrincipal UserDetails userDetails,
             Model model) {
+        return renderCitizenPage("adoption", userDetails, model, false, compatibility);
+    }
+
+    @GetMapping("/user/lost-found")
+    public String citizenLostFound(
+            @AuthenticationPrincipal UserDetails userDetails,
+            Model model) {
+        return renderCitizenPage("lost-found", userDetails, model, false, null);
+    }
+
+    @GetMapping("/user/profile")
+    public String citizenProfile(
+            @RequestParam(required = false) String updated,
+            @AuthenticationPrincipal UserDetails userDetails,
+            Model model) {
+        return renderCitizenPage("profile", userDetails, model, updated != null, null);
+    }
+
+    private String renderCitizenPage(
+            String currentPage,
+            UserDetails userDetails,
+            Model model,
+            boolean updated,
+            java.util.List<AnimalCompatibility> compatibility) {
         Account account = accountService.findByEmail(userDetails.getUsername());
         AccountProfileForm profileForm = new AccountProfileForm();
         profileForm.setName(account.getName());
         profileForm.setEmail(account.getEmail());
+        model.addAttribute("currentPage", currentPage);
+        model.addAttribute("currentAccount", account);
         model.addAttribute("account", account);
         model.addAttribute("profileForm", profileForm);
-        model.addAttribute("updated", updated != null);
-        model.addAttribute("incidents", operationsService.citizenReports(account.getEmail()));
-        model.addAttribute("availableAnimals", operationsService.availableAnimals(compatibility));
-        model.addAttribute("compatibilityOptions", AnimalCompatibility.values());
-        model.addAttribute("selectedCompatibility", compatibility == null ? java.util.List.of() : compatibility);
-        model.addAttribute("applications", operationsService.citizenApplications(account.getEmail()));
-        model.addAttribute("today", LocalDate.now());
+        model.addAttribute("updated", updated && currentPage.equals("profile"));
+        switch (currentPage) {
+            case "incidents" -> {
+                model.addAttribute("incidents", operationsService.citizenReports(account.getEmail()));
+                model.addAttribute("incidentTypes", IncidentType.values());
+                model.addAttribute("incidentUrgencies", IncidentUrgency.values());
+            }
+            case "adoption" -> {
+                model.addAttribute("availableAnimals", operationsService.recommendedAnimals(account, compatibility));
+                model.addAttribute("compatibilityOptions", AnimalCompatibility.values());
+                model.addAttribute("applications", operationsService.citizenApplications(account.getEmail()));
+                model.addAttribute("forumPosts", operationsService.recentForumPosts());
+                model.addAttribute("forumCategories", ForumCategory.values());
+            }
+            case "lost-found" -> {
+                model.addAttribute("lostFoundPets", operationsService.lostFoundPets());
+                model.addAttribute("lostFoundStatuses", java.util.List.of(LostFoundStatus.LOST, LostFoundStatus.FOUND));
+                model.addAttribute("today", LocalDate.now());
+            }
+            default -> {
+            }
+        }
         return "user-dashboard";
+    }
+
+    @PostMapping("/user/preferences")
+    public String updatePetPreferences(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @RequestParam(required = false) String species,
+            @RequestParam(required = false) String ageGroup,
+            @RequestParam(required = false) String size,
+            @RequestParam(required = false) String breed,
+            @RequestParam(required = false) String temperament,
+            RedirectAttributes redirectAttributes) {
+        try {
+            operationsService.updatePetPreferences(
+                    userDetails.getUsername(), species, ageGroup, size, breed, temperament);
+            redirectAttributes.addFlashAttribute("successMessage", "Your pet preferences were saved.");
+        } catch (IllegalArgumentException exception) {
+            redirectAttributes.addFlashAttribute("errorMessage", exception.getMessage());
+        }
+        return "redirect:/user/adoption";
     }
 
     @PostMapping("/user/profile")
@@ -105,7 +182,7 @@ public class DashboardController {
             }
         }
         if (bindingResult.hasErrors()) {
-            return renderDashboardWithErrors(userDetails, model, false);
+            return renderProfileWithErrors(userDetails, model);
         }
 
         try {
@@ -124,39 +201,38 @@ public class DashboardController {
             request.changeSessionId();
             securityContextRepository.saveContext(context, request, response);
             redirectAttributes.addAttribute("updated", "true");
-            return "redirect:/user/dashboard";
+            return "redirect:/user/profile";
         } catch (DuplicateEmailException exception) {
             bindingResult.rejectValue("email", "duplicate", "An account with this email already exists.");
-            return renderDashboardWithErrors(userDetails, model, false);
+            return renderProfileWithErrors(userDetails, model);
         } catch (InvalidCurrentPasswordException exception) {
             bindingResult.rejectValue("currentPassword", "invalid",
                     "Your current password is incorrect.");
-            return renderDashboardWithErrors(userDetails, model, false);
+            return renderProfileWithErrors(userDetails, model);
         } catch (IllegalArgumentException exception) {
             bindingResult.rejectValue("newPassword", "invalid", exception.getMessage());
-            return renderDashboardWithErrors(userDetails, model, false);
+            return renderProfileWithErrors(userDetails, model);
         }
     }
 
     @GetMapping("/admin/dashboard")
-    public String adminDashboard(Model model) {
+    public String adminDashboard(
+            @AuthenticationPrincipal UserDetails userDetails,
+            Model model) {
         adminDashboardService.populate(model);
+        model.addAttribute("currentAccount", accountService.findByEmail(userDetails.getUsername()));
         if (!model.containsAttribute("staffAccountForm")) {
             model.addAttribute("staffAccountForm", new AccountRegistrationForm());
         }
         return "admin-dashboard";
     }
 
-    private String renderDashboardWithErrors(UserDetails userDetails, Model model, boolean updated) {
+    private String renderProfileWithErrors(UserDetails userDetails, Model model) {
         Account account = accountService.findByEmail(userDetails.getUsername());
+        model.addAttribute("currentAccount", account);
         model.addAttribute("account", account);
-        model.addAttribute("updated", updated);
-        model.addAttribute("incidents", operationsService.citizenReports(account.getEmail()));
-        model.addAttribute("availableAnimals", operationsService.availableAnimals());
-        model.addAttribute("applications", operationsService.citizenApplications(account.getEmail()));
-        model.addAttribute("today", LocalDate.now());
-        model.addAttribute("compatibilityOptions", AnimalCompatibility.values());
-        model.addAttribute("selectedCompatibility", java.util.List.of());
+        model.addAttribute("currentPage", "profile");
+        model.addAttribute("updated", false);
         return "user-dashboard";
     }
 }

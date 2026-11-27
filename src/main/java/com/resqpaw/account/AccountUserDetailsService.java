@@ -25,6 +25,7 @@ public class AccountUserDetailsService implements UserDetailsService {
                 .orElseThrow(() -> new UsernameNotFoundException("Invalid email or password."));
         return User.withUsername(account.getEmail())
                 .password(account.getPasswordHash())
+                .disabled(account.isArchived())
                 .authorities(new SimpleGrantedAuthority("ROLE_" + account.getRole().name()))
                 .build();
     }

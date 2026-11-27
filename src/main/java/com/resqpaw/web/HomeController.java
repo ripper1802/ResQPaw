@@ -7,6 +7,7 @@ import com.resqpaw.account.DuplicateEmailException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -39,7 +40,19 @@ public class HomeController {
     }
 
     @GetMapping("/")
-    public String home() {
+    public String home(
+            Authentication authentication,
+            Model model,
+            HttpServletRequest request,
+            HttpServletResponse response) {
+        boolean isAuthenticated = authentication != null
+                && authentication.isAuthenticated()
+                && !(authentication instanceof AnonymousAuthenticationToken);
+        model.addAttribute("isAuthenticated", isAuthenticated);
+        if (isAuthenticated) {
+            model.addAttribute("currentAccount", accountService.findByEmail(authentication.getName()));
+            securityContextRepository.saveContext(SecurityContextHolder.getContext(), request, response);
+        }
         return "index";
     }
 

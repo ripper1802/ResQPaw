@@ -9,6 +9,7 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 
 import java.time.Instant;
+import java.time.LocalDate;
 
 @Entity
 @Table(name = "partner_programs")
@@ -30,6 +31,9 @@ public class PartnerProgram {
     @Column(nullable = false, length = 2000)
     private String details;
 
+    @Column(name = "scheduled_for")
+    private LocalDate scheduledFor;
+
     @Column(nullable = false, length = 20)
     private String status = "PLANNED";
 
@@ -40,10 +44,16 @@ public class PartnerProgram {
     }
 
     public PartnerProgram(String organizationEmail, String type, String title, String details) {
+        this(organizationEmail, type, title, details, null);
+    }
+
+    public PartnerProgram(
+            String organizationEmail, String type, String title, String details, LocalDate scheduledFor) {
         this.organizationEmail = organizationEmail;
         this.type = type;
         this.title = title;
         this.details = details;
+        this.scheduledFor = scheduledFor;
     }
 
     @PrePersist
@@ -70,6 +80,8 @@ public class PartnerProgram {
     public String getDetails() {
         return details;
     }
+
+    public LocalDate getScheduledFor() { return scheduledFor; }
 
     public String getStatus() {
         return status;

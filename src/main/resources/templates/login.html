@@ -11,12 +11,13 @@
     <link rel="stylesheet" th:href="@{/css/styles.css}">
 </head>
 <body class="form-page">
+<div th:replace="~{fragments/theme-toggle :: themeToggle}"></div>
 <header class="site-header">
-    <a class="brand" th:href="@{/}" aria-label="ResQPaw home"><span class="brand-mark" aria-hidden="true">♥</span><span>resq<span class="brand-accent">paw</span></span></a>
+    <a class="brand" th:href="@{/}" aria-label="ResQPaw home"><img class="brand-mark" th:src="@{/images/resqpaw-logo.png}" alt="ResQPaw logo" /><span>resq<span class="brand-accent">paw</span></span></a>
     <a class="text-link" th:href="@{/}">← Back to home</a>
 </header>
 <main class="auth-card">
-    <span class="welcome-icon" aria-hidden="true">♥</span>
+    <span class="welcome-icon" aria-hidden="true"><img th:src="@{/images/resqpaw-logo.png}" alt=""></span>
     <p class="eyebrow">Welcome back</p>
     <h1>Sign in to ResQPaw</h1>
     <p class="auth-intro">Your account is ready whenever you are.</p>

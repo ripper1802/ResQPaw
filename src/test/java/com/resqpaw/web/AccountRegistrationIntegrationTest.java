@@ -1,6 +1,7 @@
 package com.resqpaw.web;
 
 import com.resqpaw.account.Account;
+import com.resqpaw.account.AccountProfilePictureRepository;
 import com.resqpaw.account.AccountRepository;
 import com.resqpaw.account.AccountRole;
 import org.junit.jupiter.api.BeforeEach;
@@ -33,10 +34,14 @@ class AccountRegistrationIntegrationTest {
     private AccountRepository accountRepository;
 
     @Autowired
+    private AccountProfilePictureRepository profilePictureRepository;
+
+    @Autowired
     private PasswordEncoder passwordEncoder;
 
     @BeforeEach
     void clearAccounts() {
+        profilePictureRepository.deleteAll();
         accountRepository.deleteAll();
     }
 

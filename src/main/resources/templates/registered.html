@@ -11,8 +11,9 @@
     <link rel="stylesheet" th:href="@{/css/styles.css}">
 </head>
 <body class="welcome-page">
+<div th:replace="~{fragments/theme-toggle :: themeToggle}"></div>
 <header class="site-header">
-    <a class="brand" href="/" aria-label="ResQPaw home"><span class="brand-mark" aria-hidden="true">♥</span><span>resq<span class="brand-accent">paw</span></span></a>
+    <a class="brand" href="/" aria-label="ResQPaw home"><img class="brand-mark" th:src="@{/images/resqpaw-logo.png}" alt="ResQPaw logo" /><span>resq<span class="brand-accent">paw</span></span></a>
     <a class="text-link" th:href="@{/}">Back to home <span aria-hidden="true">↗</span></a>
 </header>
 <main class="welcome-card">

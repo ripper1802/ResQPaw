@@ -11,76 +11,176 @@
     <link rel="stylesheet" th:href="@{/css/styles.css}">
 </head>
 <body class="dashboard-page">
+<div th:replace="~{fragments/theme-toggle :: themeToggle}"></div>
 <header class="site-header">
-    <a class="brand" th:href="@{/}" aria-label="ResQPaw home"><span class="brand-mark" aria-hidden="true">♥</span><span>resq<span class="brand-accent">paw</span></span></a>
-    <div class="header-actions"><span class="role-badge role-badge-admin">FIELD RESPONDER</span><form th:action="@{/logout}" method="post"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"><button class="button button-small button-outline" type="submit">Sign out</button></form></div>
+    <a class="brand" th:href="@{/}" aria-label="ResQPaw home"><img class="brand-mark" th:src="@{/images/resqpaw-logo.png}" alt="ResQPaw logo" /><span>resq<span class="brand-accent">paw</span></span></a>
+    <a class="dashboard-home-link button button-small button-outline" th:href="@{/}">Home</a>
+    <div class="header-actions"><div th:replace="~{fragments/account-profile :: accountProfile}"></div><span class="role-badge role-badge-admin">FIELD RESPONDER</span><form th:action="@{/logout}" method="post"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"><button class="button button-small button-outline" type="submit">Sign out</button></form></div>
 </header>
 <main class="dashboard-wrap">
     <section class="dashboard-heading">
         <p class="eyebrow">Animal control field unit</p>
         <h1>Rescue <span>dispatches</span></h1>
-        <p>Review incident alerts, navigate to the reported location, and keep dispatch progress current.</p>
+        <p>Stay ready for partner deployments, accept a mission, and keep field and shelter handover updates current.</p>
     </section>
     <div class="notice notice-success" role="status" th:if="${successMessage}" th:text="${successMessage}"></div>
     <div class="notice notice-error" role="alert" th:if="${errorMessage}" th:text="${errorMessage}"></div>
-    <section class="dashboard-panel">
-        <div class="panel-heading"><div><p class="eyebrow">Proximity alerts</p><h2>Sort incidents by distance</h2></div></div>
-        <form id="field-location-form" class="coordinate-fields location-search" th:action="@{/responder/dashboard}" method="get">
-            <div class="form-field"><label for="field-latitude">Your latitude</label><input id="field-latitude" name="latitude" type="number" min="-90" max="90" step="any" th:value="${latitude}" required></div>
-            <div class="form-field"><label for="field-longitude">Your longitude</label><input id="field-longitude" name="longitude" type="number" min="-180" max="180" step="any" th:value="${longitude}" required></div>
-            <button class="button button-dark" type="submit">Find nearby incidents</button>
-            <button class="button button-outline" type="button" onclick="useFieldLocation()">Use current location</button>
-            <p class="field-hint" id="field-location-feedback" aria-live="polite">Use your device location to sort alerts by proximity.</p>
-        </form>
+    <section class="stat-grid responder-stat-grid" aria-label="Responder overview">
+        <article class="stat-card"><span>Your queue position</span><strong th:text="${queuePosition > 0 ? queuePosition : '—'}">—</strong></article>
+        <article class="stat-card"><span>Active missions</span><strong th:text="${#lists.size(deployments.?[status.name() == 'ACCEPTED'])}">0</strong></article>
+        <article class="stat-card"><span>Awaiting your response</span><strong th:text="${#lists.size(deployments.?[status.name() == 'AWAITING_RESPONSE'])}">0</strong></article>
     </section>
     <section class="dashboard-panel">
-        <div class="panel-heading"><div><p class="eyebrow">Active and recent incidents</p><h2>Dispatch queue</h2></div><span class="role-badge" th:text="|${#lists.size(nearbyIncidents)} reports|">0 reports</span></div>
+        <div class="panel-heading"><div><p class="eyebrow">Partner dispatches</p><h2>Deployment requests</h2></div></div>
+        <div class="mission-grid">
+            <article class="mission-card" th:each="deployment : ${deployments}" th:if="${deployment.status.name() == 'AWAITING_RESPONSE'}">
+                <div class="application-card-heading"><strong th:text="|Incident #${deployment.incident.id}|">Incident</strong><span class="role-badge">Awaiting response</span></div>
+                <p th:text="${deployment.incident.description}">Incident description</p>
+                <p th:text="|Reported by ${deployment.incident.reporterName} · ${deployment.incident.reporterEmail}|">Reporter</p>
+                <p th:text="|${deployment.incident.incidentType} · ${deployment.incident.urgency}|">Incident type</p>
+                <p><strong>Citizen-reported species:</strong> <span th:text="${deployment.incident.reportedSpecies != null ? deployment.incident.reportedSpecies : 'Not provided'}">Not provided</span></p>
+                <iframe class="mission-map" title="Incident location map" loading="lazy"
+                        th:src="|https://www.openstreetmap.org/export/embed.html?bbox=${deployment.incident.longitude - 0.01}%2C${deployment.incident.latitude - 0.01}%2C${deployment.incident.longitude + 0.01}%2C${deployment.incident.latitude + 0.01}&amp;layer=mapnik&amp;marker=${deployment.incident.latitude}%2C${deployment.incident.longitude}|"></iframe>
+                <a class="table-link" target="_blank" rel="noopener" th:href="|https://www.google.com/maps/search/?api=1&query=${deployment.incident.latitude},${deployment.incident.longitude}|">Open incident location in Google Maps</a>
+                <div class="mission-actions">
+                    <form th:action="@{/responder/deployments/{id}/accept(id=${deployment.id})}" method="post"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"><button class="button button-small button-primary" type="submit">Accept deployment</button></form>
+                    <form class="mission-decline-form" th:action="@{/responder/deployments/{id}/decline(id=${deployment.id})}" method="post"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"><input name="note" maxlength="500" placeholder="Optional reason for declining" aria-label="Reason for declining"><button class="button button-small button-outline" type="submit">Decline</button></form>
+                </div>
+            </article>
+            <p class="application-empty" th:if="${#lists.isEmpty(deployments.?[status.name() == 'AWAITING_RESPONSE'])}">No deployment requests. You will be notified here when a partner organization assigns you an incident.</p>
+        </div>
+    </section>
+    <section class="dashboard-panel">
+        <div class="panel-heading"><div><p class="eyebrow">Field operations</p><h2>Accepted missions</h2></div></div>
+        <div class="mission-grid">
+            <article class="mission-card" th:each="deployment : ${deployments}" th:if="${deployment.status.name() == 'ACCEPTED'}">
+                <div class="application-card-heading"><strong th:text="|Incident #${deployment.incident.id}|">Incident</strong><span class="role-badge" th:text="${deployment.incident.status}">DISPATCHED</span></div>
+                <p th:text="${deployment.incident.description}">Incident description</p>
+                <div class="triage-reference">
+                    <strong>Citizen report reference</strong>
+                    <p>Reported urgency: <span class="urgency-label" th:classappend="${deployment.incident.urgency.name() == 'CRITICAL' ? 'urgency-critical' : (deployment.incident.urgency.name() == 'HIGH' ? 'urgency-high' : '')}" th:text="${deployment.incident.urgency}">MEDIUM</span></p>
+                    <p>Reported species: <span th:text="${deployment.incident.reportedSpecies != null ? deployment.incident.reportedSpecies : 'Not provided'}">Not provided</span></p>
+                </div>
+                <p th:text="|Reporter: ${deployment.incident.reporterName} · ${deployment.incident.reporterEmail}|">Reporter contact</p>
+                <p th:text="|${deployment.incident.latitude}, ${deployment.incident.longitude}|">Coordinates</p>
+                <p class="mission-destination" th:if="${deployment.shelterDestination != null}"
+                   th:text="|Assigned destination: ${deployment.shelterDestination}|">Assigned destination: Municipal Animal Shelter</p>
+                <p class="notice notice-error" th:if="${deployment.shelterDestination == null}">
+                    The partner organization still needs to assign your shelter or clinic destination. Contact them before completing the handover.
+                </p>
+                <iframe class="mission-map" title="Incident location map" loading="lazy"
+                        th:src="|https://www.openstreetmap.org/export/embed.html?bbox=${deployment.incident.longitude - 0.01}%2C${deployment.incident.latitude - 0.01}%2C${deployment.incident.longitude + 0.01}%2C${deployment.incident.latitude + 0.01}&amp;layer=mapnik&amp;marker=${deployment.incident.latitude}%2C${deployment.incident.longitude}|"></iframe>
+                <div class="mission-actions">
+                    <a class="button button-small button-outline" target="_blank" rel="noopener" th:href="|https://www.google.com/maps/dir/?api=1&destination=${deployment.incident.latitude},${deployment.incident.longitude}|">Navigate to incident</a>
+                    <a class="table-link" th:if="${deployment.incident.photoData != null}" th:href="@{/responder/reports/{id}/photo(id=${deployment.incident.id})}" target="_blank" rel="noopener">View report photo</a>
+                </div>
+                <progress class="incident-progress" max="6" th:value="${deployment.incident.status.name() == 'PENDING' ? 1 : (deployment.incident.status.name() == 'DISPATCHED' ? 2 : (deployment.incident.status.name() == 'EN_ROUTE' ? 3 : (deployment.incident.status.name() == 'ANIMAL_SECURED' ? 4 : (deployment.incident.status.name() == 'TRANSPORTING_TO_SHELTER' ? 5 : 6))))}" th:attr="aria-label=|Mission progress: ${deployment.incident.status}|">2 of 6</progress>
+                <details class="mission-report-history" th:if="${!#lists.isEmpty(deployment.missionReports)}">
+                    <summary>Mission activity reports (<span th:text="${#lists.size(deployment.missionReports)}">0</span>)</summary>
+                    <article th:each="report : ${deployment.missionReports}">
+                        <strong th:text="${#strings.replace(report.status.name(), '_', ' ')}">EN ROUTE</strong>
+                        <time th:text="${#temporals.format(report.createdAt, 'yyyy-MM-dd HH:mm')}">Date</time>
+                        <p th:text="${report.reportText}">Field report</p>
+                    </article>
+                </details>
+                <section class="rescued-animal-card" th:if="${deployment.rescuedAnimalSpecies != null}">
+                    <h3>Rescued animal details</h3>
+                    <dl>
+                        <dt>Species</dt><dd th:text="${deployment.rescuedAnimalSpecies}">Dog</dd>
+                        <dt>Estimated age</dt><dd th:text="${deployment.rescuedAnimalEstimatedAge}">Adult</dd>
+                        <dt>Sex</dt><dd th:text="${deployment.rescuedAnimalSex != null ? deployment.rescuedAnimalSex : 'Not recorded'}">Unknown</dd>
+                        <dt>Markings</dt><dd th:text="${deployment.rescuedAnimalMarkings != null ? deployment.rescuedAnimalMarkings : 'Not recorded'}">Markings</dd>
+                        <dt>Condition</dt><dd th:text="${deployment.rescuedAnimalCondition}">Condition</dd>
+                    </dl>
+                    <p th:text="${deployment.triageNotes}">Triage notes</p>
+                    <div class="condition-photo-links">
+                        <a class="table-link" th:if="${deployment.conditionPhotoData != null}" th:href="@{/responder/deployments/{id}/condition-photo(id=${deployment.id})}" target="_blank" rel="noopener">View rescue condition photo 1</a>
+                        <a class="table-link" th:each="photo, photoStat : ${deployment.additionalConditionPhotos}"
+                           th:href="@{/responder/deployments/{id}/condition-photos/{photoId}(id=${deployment.id},photoId=${photo.id})}"
+                           th:text="|View rescue condition photo ${photoStat.index + 2}|"
+                           target="_blank" rel="noopener">View rescue condition photo 2</a>
+                    </div>
+                </section>
+                <form class="mission-status-form" th:if="${deployment.incident.status.name() == 'DISPATCHED'}" th:action="@{/responder/reports/{id}/status(id=${deployment.incident.id})}" method="post">
+                    <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"><input type="hidden" name="status" value="EN_ROUTE">
+                    <label>Report your response and what happened so far<textarea name="missionReport" required maxlength="2000" rows="3"></textarea></label>
+                    <button class="button button-small button-outline" type="submit">Save report and mark en route</button>
+                </form>
+                <form class="mission-status-form" th:if="${deployment.incident.status.name() == 'EN_ROUTE'}" th:action="@{/responder/reports/{id}/status(id=${deployment.incident.id})}" method="post" enctype="multipart/form-data">
+                    <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"><input type="hidden" name="status" value="ANIMAL_SECURED">
+                    <label>Rescue process report<textarea name="missionReport" required maxlength="2000" rows="3" placeholder="Describe how the animal was approached, secured, and any challenges faced."></textarea></label>
+                    <label>Field triage findings<textarea name="triageNotes" required maxlength="2000" rows="3" placeholder="Consider the citizen-reported urgency and species, then record what you observe on scene."></textarea></label>
+                    <fieldset class="rescued-animal-fields">
+                        <legend>Rescued animal information</legend>
+                        <label>Species<input name="rescuedAnimalSpecies" required maxlength="80" th:value="${deployment.incident.reportedSpecies}" placeholder="Confirm or correct the citizen-reported species"></label>
+                        <label>Estimated age<input name="rescuedAnimalEstimatedAge" required maxlength="60" placeholder="Puppy, adult, approximately 2 years"></label>
+                        <label>Sex <span class="optional-label">(if known)</span><input name="rescuedAnimalSex" maxlength="30" placeholder="Male, female, or unknown"></label>
+                        <label>Color / identifying markings <span class="optional-label">(if visible)</span><input name="rescuedAnimalMarkings" maxlength="250"></label>
+                        <label>Observed condition<textarea name="rescuedAnimalCondition" required maxlength="500" rows="2" placeholder="Injuries, visible symptoms, mobility, and general condition"></textarea></label>
+                    </fieldset>
+                    <label>Rescue condition photos <span class="optional-label">(optional, up to 5 photos; 5 MB each)</span><input name="conditionPhoto" type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif"></label>
+                    <button class="button button-small button-primary" type="submit">Save rescue report and secure animal</button>
+                </form>
+                <form class="mission-status-form" th:if="${deployment.incident.status.name() == 'ANIMAL_SECURED'}" th:action="@{/responder/reports/{id}/status(id=${deployment.incident.id})}" method="post">
+                    <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"><input type="hidden" name="status" value="TRANSPORTING_TO_SHELTER">
+                    <label>Transport process report<textarea name="missionReport" required maxlength="2000" rows="3" placeholder="Describe the animal's condition during transport and any care provided."></textarea></label>
+                    <button class="button button-small button-outline" type="submit">Save report and mark in transit</button>
+                </form>
+                <div th:if="${deployment.incident.status.name() == 'TRANSPORTING_TO_SHELTER' and deployment.shelterDestination != null}">
+                    <form class="mission-status-form" th:action="@{/responder/reports/{id}/status(id=${deployment.incident.id})}" method="post">
+                        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"><input type="hidden" name="status" value="RESOLVED">
+                        <label>Final rescue / handover report<textarea name="missionReport" required maxlength="2000" rows="3" placeholder="Summarize the rescue outcome, condition on arrival, and handover."></textarea></label>
+                        <label>Receiving contact<input name="handoverRecipient" required maxlength="100"></label>
+                        <label>Handover notes<textarea name="handoverNotes" required maxlength="1000" rows="3"></textarea></label>
+                        <button class="button button-small button-dark" type="submit">Record handover at assigned destination</button>
+                    </form>
+                </div>
+                <p class="field-hint" th:if="${deployment.incident.status.name() == 'TRANSPORTING_TO_SHELTER' and deployment.shelterDestination == null}">
+                    The handover form will be available after the partner assigns a destination.
+                </p>
+            </article>
+            <p class="application-empty" th:if="${#lists.isEmpty(deployments.?[status.name() == 'ACCEPTED'])}">Missions you accept will appear here with reporter contact, location, and field update actions.</p>
+        </div>
+    </section>
+    <section class="dashboard-panel">
+        <div class="panel-heading"><div><p class="eyebrow">Completed and declined work</p><h2>Mission history</h2></div></div>
         <div class="table-wrap">
             <table class="account-table">
-                <thead><tr><th>Distance</th><th>Reported</th><th>Incident</th><th>Reporter</th><th>Coordinates</th><th>Status</th><th>Action</th></tr></thead>
+                <thead><tr><th>Incident</th><th>Reported</th><th>Location</th><th>Outcome</th><th>Handover</th></tr></thead>
                 <tbody>
-                <tr th:each="nearby : ${nearbyIncidents}">
-                    <td th:text="${nearby.distanceKm >= 0 ? #numbers.formatDecimal(nearby.distanceKm, 1, 1) + ' km' : '—'}">—</td>
-                    <td th:text="${#temporals.format(nearby.report.createdAt, 'yyyy-MM-dd HH:mm')}">Date</td>
+                <tr th:each="deployment : ${deployments}" th:if="${deployment.status.name() == 'COMPLETED' or deployment.status.name() == 'DECLINED'}">
+                    <td th:text="|#${deployment.incident.id} · ${deployment.incident.description}|">Incident</td>
+                    <td th:text="${#temporals.format(deployment.createdAt, 'yyyy-MM-dd HH:mm')}">Date</td>
+                    <td><a class="table-link" target="_blank" rel="noopener" th:href="|https://maps.google.com/?q=${deployment.incident.latitude},${deployment.incident.longitude}|">Open map</a></td>
+                    <td><span class="role-badge" th:text="${deployment.status}">COMPLETED</span><span th:if="${deployment.responseNote != null}" th:text="${deployment.responseNote}">Decline note</span></td>
                     <td>
-                        <span th:text="${nearby.report.description}">Description</span>
-                        <a class="table-link" th:if="${nearby.report.photoData != null}" th:href="@{/responder/reports/{id}/photo(id=${nearby.report.id})}" target="_blank" rel="noopener">View photo</a>
-                    </td>
-                    <td><span th:text="${nearby.report.reporterName}">Reporter</span><br><span th:text="${nearby.report.reporterEmail}">Email</span></td>
-                    <td><a class="table-link" target="_blank" rel="noopener" th:href="|https://maps.google.com/?q=${nearby.report.latitude},${nearby.report.longitude}|" th:text="|${nearby.report.latitude}, ${nearby.report.longitude}|">Map</a></td>
-                    <td><span class="role-badge" th:text="${nearby.report.status}">PENDING</span></td>
-                    <td>
-                        <form th:if="${nearby.report.status.name() == 'PENDING'}" th:action="@{/responder/reports/{id}/status(id=${nearby.report.id})}" method="post"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"><input type="hidden" name="status" value="DISPATCHED"><button class="button button-small button-primary" type="submit">Dispatch</button></form>
-                        <form th:if="${nearby.report.status.name() == 'DISPATCHED'}" th:action="@{/responder/reports/{id}/status(id=${nearby.report.id})}" method="post"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"><input type="hidden" name="status" value="EN_ROUTE"><button class="button button-small button-outline" type="submit">Mark en route</button></form>
-                        <form th:if="${nearby.report.status.name() == 'EN_ROUTE'}" th:action="@{/responder/reports/{id}/status(id=${nearby.report.id})}" method="post"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"><input type="hidden" name="status" value="ANIMAL_SECURED"><button class="button button-small button-outline" type="submit">Animal secured</button></form>
-                        <form th:if="${nearby.report.status.name() == 'ANIMAL_SECURED'}" th:action="@{/responder/reports/{id}/status(id=${nearby.report.id})}" method="post"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"><input type="hidden" name="status" value="TRANSPORTING_TO_SHELTER"><button class="button button-small button-outline" type="submit">Transporting</button></form>
-                        <form th:if="${nearby.report.status.name() == 'TRANSPORTING_TO_SHELTER'}" th:action="@{/responder/reports/{id}/status(id=${nearby.report.id})}" method="post"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"><input type="hidden" name="status" value="RESOLVED"><button class="button button-small button-dark" type="submit">Resolve</button></form>
-                        <span th:if="${nearby.report.status.name() == 'RESOLVED'}">Complete</span>
+                        <span th:if="${deployment.status.name() == 'COMPLETED'}" th:text="|${deployment.shelterDestination} · ${#temporals.format(deployment.handedOverAt, 'yyyy-MM-dd HH:mm')}|">Shelter handover</span>
+                        <details class="mission-report-history" th:if="${!#lists.isEmpty(deployment.missionReports)}">
+                            <summary>Rescue reports</summary>
+                            <article th:each="report : ${deployment.missionReports}">
+                                <strong th:text="${#strings.replace(report.status.name(), '_', ' ')}">Status</strong>
+                                <time th:text="${#temporals.format(report.createdAt, 'yyyy-MM-dd HH:mm')}">Date</time>
+                                <p th:text="${report.reportText}">Report</p>
+                            </article>
+                        </details>
+                        <p class="tracking-description" th:if="${deployment.rescuedAnimalSpecies != null}" th:text="|${deployment.rescuedAnimalSpecies} · ${deployment.rescuedAnimalEstimatedAge} · ${deployment.rescuedAnimalCondition}|">Rescued animal details</p>
+                        <div class="condition-photo-links"
+                             th:if="${deployment.conditionPhotoData != null or !#lists.isEmpty(deployment.additionalConditionPhotos)}">
+                            <a class="table-link" th:if="${deployment.conditionPhotoData != null}"
+                               th:href="@{/responder/deployments/{id}/condition-photo(id=${deployment.id})}"
+                               target="_blank" rel="noopener">View rescue condition photo 1</a>
+                            <a class="table-link" th:each="photo, photoStat : ${deployment.additionalConditionPhotos}"
+                               th:href="@{/responder/deployments/{id}/condition-photos/{photoId}(id=${deployment.id},photoId=${photo.id})}"
+                               th:text="|View rescue condition photo ${photoStat.index + 2}|"
+                               target="_blank" rel="noopener">View rescue condition photo 2</a>
+                        </div>
                     </td>
                 </tr>
-                <tr th:if="${#lists.isEmpty(nearbyIncidents)}"><td colspan="7">No incident reports are in the queue.</td></tr>
+                <tr th:if="${#lists.isEmpty(deployments.?[status.name() == 'COMPLETED' or status.name() == 'DECLINED'])}"><td colspan="5">Completed and declined missions will appear here.</td></tr>
                 </tbody>
             </table>
         </div>
     </section>
 </main>
-<script>
-    function useFieldLocation() {
-        const feedback = document.getElementById("field-location-feedback");
-        if (!navigator.geolocation) {
-            feedback.textContent = "Location is not available in this browser. Enter coordinates manually.";
-            return;
-        }
-        feedback.textContent = "Requesting your location…";
-        navigator.geolocation.getCurrentPosition(
-            position => {
-                document.getElementById("field-latitude").value = position.coords.latitude;
-                document.getElementById("field-longitude").value = position.coords.longitude;
-                document.getElementById("field-location-form").requestSubmit();
-            },
-            () => feedback.textContent = "Could not access your location. Check browser permissions or enter it manually."
-        );
-    }
-</script>
 </body>
 </html>

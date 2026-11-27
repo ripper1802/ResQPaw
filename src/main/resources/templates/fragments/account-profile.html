@@ -1,0 +1,17 @@
+<div class="account-profile-controls" xmlns:th="http://www.thymeleaf.org" th:fragment="accountProfile">
+    <form class="account-profile-widget" th:action="@{/account/profile-picture}" method="post" enctype="multipart/form-data">
+        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+        <input class="visually-hidden" id="profile-picture-upload" type="file" name="picture"
+               accept="image/png,image/jpeg" required
+               aria-label="Choose profile picture" onchange="this.form.submit()">
+        <label class="account-avatar-label" for="profile-picture-upload" title="Change profile picture">
+            <img class="account-avatar"
+                 th:src="@{/account/profile-picture/{id}(id=${currentAccount.id})}"
+                 th:alt="|${currentAccount.name}'s profile picture|">
+            <span class="account-avatar-action" aria-hidden="true">+</span>
+            <span class="visually-hidden">Change profile picture</span>
+        </label>
+    </form>
+    <a class="account-settings-link" th:if="${currentAccount.role.name() != 'USER'}"
+       th:href="@{/account/profile}" aria-label="Profile settings" title="Profile settings">⚙</a>
+</div>

@@ -1,0 +1,33 @@
+<div xmlns:th="http://www.thymeleaf.org" th:fragment="themeToggle">
+    <button class="theme-toggle" type="button" aria-label="Switch to dark mode" aria-pressed="false">
+        <span class="theme-toggle-icon" aria-hidden="true">☾</span>
+        <span class="theme-toggle-label">Dark mode</span>
+    </button>
+    <script>
+        (() => {
+            const root = document.documentElement;
+            const button = document.currentScript.previousElementSibling;
+            const themeColor = document.querySelector('meta[name="theme-color"]');
+            const storageKey = "resqpaw-theme";
+
+            const updateTheme = (theme) => {
+                const isDark = theme === "dark";
+                root.dataset.theme = theme;
+                button.setAttribute("aria-label", isDark ? "Switch to light mode" : "Switch to dark mode");
+                button.setAttribute("aria-pressed", String(isDark));
+                button.querySelector(".theme-toggle-icon").textContent = isDark ? "☀" : "☾";
+                button.querySelector(".theme-toggle-label").textContent = isDark ? "Light mode" : "Dark mode";
+                if (themeColor) {
+                    themeColor.setAttribute("content", isDark ? "#171e19" : "#faf8f5");
+                }
+            };
+
+            updateTheme(localStorage.getItem(storageKey) === "dark" ? "dark" : "light");
+            button.addEventListener("click", () => {
+                const theme = root.dataset.theme === "dark" ? "light" : "dark";
+                localStorage.setItem(storageKey, theme);
+                updateTheme(theme);
+            });
+        })();
+    </script>
+</div>

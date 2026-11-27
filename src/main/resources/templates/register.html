@@ -11,8 +11,9 @@
     <link rel="stylesheet" th:href="@{/css/styles.css}">
 </head>
 <body class="form-page">
+<div th:replace="~{fragments/theme-toggle :: themeToggle}"></div>
 <header class="site-header">
-    <a class="brand" href="/" aria-label="ResQPaw home"><span class="brand-mark" aria-hidden="true">♥</span><span>resq<span class="brand-accent">paw</span></span></a>
+    <a class="brand" href="/" aria-label="ResQPaw home"><img class="brand-mark" th:src="@{/images/resqpaw-logo.png}" alt="ResQPaw logo" /><span>resq<span class="brand-accent">paw</span></span></a>
     <a class="text-link" th:href="@{/}">← Back to home</a>
 </header>
 <main class="registration-layout">
@@ -50,6 +51,16 @@
                 <p class="field-hint" id="password-hint">Use at least 8 characters.</p>
                 <p class="field-error" th:if="${#fields.hasErrors('password')}" th:errors="*{password}"></p>
             </div>
+            <fieldset class="registration-preferences">
+                <legend>Optional: help us recommend your kind of companion</legend>
+                <div class="preference-fields">
+                    <label>Species<select th:field="*{preferredSpecies}"><option value="">Any</option><option value="DOG">Dog</option><option value="CAT">Cat</option><option value="ANY">Open to any</option></select></label>
+                    <label>Age<select th:field="*{preferredAgeGroup}"><option value="">Any age</option><option value="PUPPY_KITTEN">Puppy / kitten</option><option value="YOUNG">Young</option><option value="ADULT">Adult</option><option value="SENIOR">Senior</option></select></label>
+                    <label>Size<select th:field="*{preferredSize}"><option value="">Any size</option><option value="SMALL">Small</option><option value="MEDIUM">Medium</option><option value="LARGE">Large</option></select></label>
+                    <label>Breed<input th:field="*{preferredBreed}" maxlength="80" placeholder="Any breed"></label>
+                    <label>Temperament<select th:field="*{preferredTemperament}"><option value="">Any temperament</option><option value="GOOD_WITH_CHILDREN">Good with children</option><option value="GOOD_WITH_DOGS">Good with dogs</option><option value="GOOD_WITH_CATS">Good with cats</option><option value="ACTIVE_HOME">Active home</option><option value="QUIET_HOME">Quiet home</option><option value="FIRST_TIME_OWNERS">First-time owners</option></select></label>
+                </div>
+            </fieldset>
             <button class="button button-primary form-submit" type="submit">Create my account <span aria-hidden="true">→</span></button>
             <p class="form-terms">By joining, you're taking the first step toward a happier tail.</p>
         </form>

@@ -11,9 +11,11 @@
     <link rel="stylesheet" th:href="@{/css/styles.css}">
 </head>
 <body class="dashboard-page">
+<div th:replace="~{fragments/theme-toggle :: themeToggle}"></div>
 <header class="site-header">
-    <a class="brand" th:href="@{/}" aria-label="ResQPaw home"><span class="brand-mark" aria-hidden="true">♥</span><span>resq<span class="brand-accent">paw</span></span></a>
-    <div class="header-actions"><span class="role-badge role-badge-admin">SHELTER ADMIN</span><form th:action="@{/logout}" method="post"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"><button class="button button-small button-outline" type="submit">Sign out</button></form></div>
+    <a class="brand" th:href="@{/}" aria-label="ResQPaw home"><img class="brand-mark" th:src="@{/images/resqpaw-logo.png}" alt="ResQPaw logo" /><span>resq<span class="brand-accent">paw</span></span></a>
+    <a class="dashboard-home-link button button-small button-outline" th:href="@{/}">Home</a>
+    <div class="header-actions"><div th:replace="~{fragments/account-profile :: accountProfile}"></div><span class="role-badge role-badge-admin">SHELTER ADMIN</span><form th:action="@{/logout}" method="post"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"><button class="button button-small button-outline" type="submit">Sign out</button></form></div>
 </header>
 <main class="dashboard-wrap">
     <section class="dashboard-heading">
@@ -23,9 +25,20 @@
     </section>
     <div class="notice notice-success" role="status" th:if="${successMessage}" th:text="${successMessage}"></div>
     <div class="notice notice-error" role="alert" th:if="${errorMessage}" th:text="${errorMessage}"></div>
-    <section class="stat-grid" aria-label="Shelter capacity">
-        <article class="stat-card"><span>Current occupancy</span><strong th:text="${occupancy}">0</strong></article>
-        <article class="stat-card"><span>Capacity</span><strong th:text="${capacity}">100</strong></article>
+    <section class="stat-grid shelter-stat-grid" aria-label="Shelter capacity">
+        <article class="stat-card capacity-stat">
+            <div class="capacity-stat-heading"><span>Current occupancy</span><strong th:text="|${occupancy} / ${capacity}|">0 / 100</strong></div>
+            <progress class="capacity-progress" th:attr="max=${capacity > 0 ? capacity : 1},aria-label=|Shelter occupancy: ${occupancy} of ${capacity}|" th:value="${occupancy}">0</progress>
+        </article>
+        <article class="stat-card capacity-editor-stat">
+            <span>Capacity</span><strong th:text="${capacity}">100</strong>
+            <form class="capacity-update-form" th:action="@{/shelter/capacity}" method="post">
+                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                <label for="shelter-capacity">Set shelter limit</label>
+                <input id="shelter-capacity" name="capacity" type="number" min="0" required th:value="${capacity}">
+                <button class="button button-small button-outline" type="submit">Update capacity</button>
+            </form>
+        </article>
         <article class="stat-card"><span>Placement applications received</span><strong th:text="${#lists.size(applications)}">0</strong></article>
     </section>
     <section class="dashboard-panel">
@@ -34,6 +47,9 @@
             <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
             <div class="form-field"><label for="animal-name">Animal name / intake ID</label><input id="animal-name" name="name" required maxlength="80"></div>
             <div class="form-field"><label for="species">Species</label><input id="species" name="species" required maxlength="50" placeholder="Dog, cat, etc."></div>
+            <div class="form-field"><label for="breed">Breed <span class="optional-label">(optional)</span></label><input id="breed" name="breed" maxlength="80"></div>
+            <div class="form-field"><label for="age-group">Age group <span class="optional-label">(optional)</span></label><select id="age-group" name="ageGroup"><option value="">Not recorded</option><option value="PUPPY_KITTEN">Puppy / kitten</option><option value="YOUNG">Young</option><option value="ADULT">Adult</option><option value="SENIOR">Senior</option></select></div>
+            <div class="form-field"><label for="animal-size">Size <span class="optional-label">(optional)</span></label><select id="animal-size" name="size"><option value="">Not recorded</option><option value="SMALL">Small</option><option value="MEDIUM">Medium</option><option value="LARGE">Large</option></select></div>
             <div class="form-field"><label for="intake-source">Transported from / source</label><input id="intake-source" name="source" required maxlength="254"></div>
             <div class="form-field"><label for="intake-date">Intake date</label><input id="intake-date" name="intakeDate" type="date" required th:value="${today}"></div>
             <div class="form-field"><label for="quarantine-until">Quarantine through <span class="optional-label">(optional)</span></label><input id="quarantine-until" name="quarantineUntil" type="date"></div>
@@ -44,13 +60,14 @@
         </form>
     </section>
     <section class="dashboard-panel">
-        <div class="panel-heading"><div><p class="eyebrow">Length of stay and medical records</p><h2>Shelter inventory</h2></div></div>
+        <div class="panel-heading"><div><p class="eyebrow">Intake and quarantine queue</p><h2>Shelter inventory</h2></div><span class="role-badge" th:text="|${#lists.size(animals)} animals in care|">0 animals in care</span></div>
         <div class="table-wrap">
             <table class="account-table">
-                <thead><tr><th>Animal</th><th>Species / source</th><th>Intake</th><th>Length of stay</th><th>Quarantine</th><th>Compatibility</th><th>Vaccination / medical history</th><th>Placement / listing</th></tr></thead>
+                <thead><tr><th>Animal</th><th>Species / breed / source</th><th>Age / size</th><th>Intake</th><th>Length of stay</th><th>Quarantine</th><th>Compatibility</th><th>Vaccination / medical history</th><th>Placement / listing</th></tr></thead>
                 <tbody>
                 <tr th:each="animal : ${animals}">
-                    <td th:text="${animal.name}">Name</td><td><span th:text="${animal.species}">Species</span><br><span th:text="${animal.intakeSource}">Source</span></td>
+                    <td th:text="${animal.name}">Name</td><td><span th:text="${animal.species}">Species</span><br><span th:if="${animal.breed != null}" th:text="${animal.breed}">Breed</span><br><span th:text="${animal.intakeSource}">Source</span></td>
+                    <td th:text="|${animal.ageGroup != null ? animal.ageGroup : 'Not recorded'} / ${animal.size != null ? animal.size : 'Not recorded'}|">Not recorded</td>
                     <td th:text="${animal.intakeDate}">Date</td><td th:text="|${animal.lengthOfStayDays} days|">0 days</td>
                     <td th:text="${animal.quarantineUntil != null ? animal.quarantineUntil : 'Not set'}">Not set</td>
                     <td th:text="${#strings.listJoin(animal.compatibilityTags.![label], ', ')}">No tags</td>
@@ -59,27 +76,81 @@
                         <form class="table-action-form" th:action="@{/shelter/animals/{id}/status(id=${animal.id})}" method="post"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"><select name="status" aria-label="Animal placement status"><option th:each="status : ${shelterStatuses}" th:value="${status}" th:selected="${status == animal.status}" th:text="${status}">Status</option></select><button class="button button-small button-outline" type="submit">Update</button></form>
                     </td>
                 </tr>
-                <tr th:if="${#lists.isEmpty(animals)}"><td colspan="8">No shelter intakes have been recorded.</td></tr>
+                <tr th:if="${#lists.isEmpty(animals)}"><td colspan="9">No shelter intakes have been recorded.</td></tr>
                 </tbody>
             </table>
         </div>
     </section>
     <section class="dashboard-panel">
-        <div class="panel-heading"><div><p class="eyebrow">Matching and placement</p><h2>Adoption and fostering requests</h2></div></div>
-        <div class="table-wrap">
-            <table class="account-table">
-                <thead><tr><th>Received</th><th>Applicant</th><th>Animal</th><th>Type</th><th>Compatibility</th><th>Status / decision</th></tr></thead>
-                <tbody>
-                <tr th:each="inquiry : ${applications}">
-                    <td th:text="${#temporals.format(inquiry.createdAt, 'yyyy-MM-dd')}">Date</td><td th:text="${inquiry.applicantEmail}">Email</td>
-                    <td th:text="${inquiry.animalName}">Animal</td><td th:text="${inquiry.type}">ADOPTION</td><td th:text="${inquiry.compatibilityNotes}">Notes</td>
-                    <td><span class="role-badge" th:text="${inquiry.status}">SUBMITTED</span>
-                        <form class="table-action-form" th:action="@{/shelter/applications/{id}/status(id=${inquiry.id})}" method="post"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"><select name="status" aria-label="Application decision"><option value="IN_REVIEW">In review</option><option value="APPROVED">Approve</option><option value="DECLINED">Decline</option></select><button class="button button-small button-outline" type="submit">Save</button></form>
-                    </td>
-                </tr>
-                <tr th:if="${#lists.isEmpty(applications)}"><td colspan="6">No applications have been submitted.</td></tr>
-                </tbody>
-            </table>
+        <div class="panel-heading"><div><p class="eyebrow">Matching and placement</p><h2>Adoption application board</h2></div></div>
+        <div class="application-board">
+            <section class="application-lane">
+                <h3>Submitted <span th:text="${#lists.size(applications.?[stage.name() == 'SUBMITTED'])}">0</span></h3>
+                <article class="application-card" th:each="inquiry : ${applications}" th:if="${inquiry.stage.name() == 'SUBMITTED'}">
+                    <div class="application-card-heading"><strong th:text="${inquiry.animalName}">Animal</strong><span class="role-badge" th:text="${inquiry.type}">ADOPTION</span></div>
+                    <p th:text="${inquiry.applicantEmail}">Applicant</p><p th:text="${inquiry.householdDetails}">Household details</p><p th:text="${inquiry.petExperience}">Pet experience</p><p th:text="${inquiry.compatibilityNotes}">Compatibility notes</p>
+                    <p class="application-date" th:if="${inquiry.meetGreetAt != null}" th:text="|Proposed: ${#temporals.format(inquiry.meetGreetAt, 'MMM d, yyyy HH:mm')} · ${inquiry.meetGreetFormat}|">Meet-and-greet</p>
+                    <span class="application-date" th:text="${#temporals.format(inquiry.createdAt, 'yyyy-MM-dd')}">Date</span>
+                    <form class="application-decision" th:action="@{/shelter/applications/{id}/status(id=${inquiry.id})}" method="post">
+                        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                        <label class="application-date-picker">Meet-and-greet time<input name="meetGreetAt" type="datetime-local" th:value="${inquiry.meetGreetAt != null ? #temporals.format(inquiry.meetGreetAt, 'yyyy-MM-dd''T''HH:mm') : ''}"></label>
+                        <select name="meetGreetFormat" aria-label="Meet-and-greet format"><option value="">Choose format</option><option value="ONLINE" th:selected="${inquiry.meetGreetFormat == 'ONLINE'}">Virtual</option><option value="IN_PERSON" th:selected="${inquiry.meetGreetFormat == 'IN_PERSON'}">In person</option></select>
+                        <select name="stage" aria-label="Application decision"><option value="IN_REVIEW">Move to review</option><option value="MEET_AND_GREET_SCHEDULED">Schedule meet-and-greet</option><option value="APPROVED">Approve</option><option value="DECLINED">Decline</option></select>
+                        <button class="button button-small button-outline" type="submit">Update</button>
+                    </form>
+                </article>
+                <p class="application-empty" th:if="${#lists.size(applications.?[stage.name() == 'SUBMITTED']) == 0}">No new applications.</p>
+            </section>
+            <section class="application-lane">
+                <h3>In review <span th:text="${#lists.size(applications.?[stage.name() == 'IN_REVIEW'])}">0</span></h3>
+                <article class="application-card" th:each="inquiry : ${applications}" th:if="${inquiry.stage.name() == 'IN_REVIEW'}">
+                    <div class="application-card-heading"><strong th:text="${inquiry.animalName}">Animal</strong><span class="role-badge" th:text="${inquiry.type}">ADOPTION</span></div>
+                    <p th:text="${inquiry.applicantEmail}">Applicant</p><p th:text="${inquiry.householdDetails}">Household details</p><p th:text="${inquiry.petExperience}">Pet experience</p><p th:text="${inquiry.compatibilityNotes}">Compatibility notes</p>
+                    <span class="application-date" th:text="${#temporals.format(inquiry.createdAt, 'yyyy-MM-dd')}">Date</span>
+                    <form class="application-decision" th:action="@{/shelter/applications/{id}/status(id=${inquiry.id})}" method="post">
+                        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                        <label class="application-date-picker">Meet-and-greet time<input name="meetGreetAt" type="datetime-local" th:value="${inquiry.meetGreetAt != null ? #temporals.format(inquiry.meetGreetAt, 'yyyy-MM-dd''T''HH:mm') : ''}"></label>
+                        <select name="meetGreetFormat" aria-label="Meet-and-greet format"><option value="">Choose format</option><option value="ONLINE" th:selected="${inquiry.meetGreetFormat == 'ONLINE'}">Virtual</option><option value="IN_PERSON" th:selected="${inquiry.meetGreetFormat == 'IN_PERSON'}">In person</option></select>
+                        <select name="stage" aria-label="Application decision"><option value="IN_REVIEW" selected>Keep in review</option><option value="MEET_AND_GREET_SCHEDULED">Schedule meet-and-greet</option><option value="APPROVED">Approve</option><option value="DECLINED">Decline</option></select>
+                        <button class="button button-small button-outline" type="submit">Update</button>
+                    </form>
+                </article>
+                <p class="application-empty" th:if="${#lists.size(applications.?[stage.name() == 'IN_REVIEW']) == 0}">No applications in review.</p>
+            </section>
+            <section class="application-lane">
+                <h3>Meet-and-greet <span th:text="${#lists.size(applications.?[stage.name() == 'MEET_AND_GREET_SCHEDULED'])}">0</span></h3>
+                <article class="application-card" th:each="inquiry : ${applications}" th:if="${inquiry.stage.name() == 'MEET_AND_GREET_SCHEDULED'}">
+                    <div class="application-card-heading"><strong th:text="${inquiry.animalName}">Animal</strong><span class="role-badge" th:text="${inquiry.type}">ADOPTION</span></div>
+                    <p th:text="${inquiry.applicantEmail}">Applicant</p><p th:text="${inquiry.householdDetails}">Household details</p><p th:text="${inquiry.petExperience}">Pet experience</p>
+                    <p th:if="${inquiry.meetGreetAt != null}" th:text="|Proposed: ${#temporals.format(inquiry.meetGreetAt, 'MMM d, yyyy HH:mm')} · ${inquiry.meetGreetFormat}|">Meet-and-greet</p>
+                    <form class="application-decision" th:action="@{/shelter/applications/{id}/status(id=${inquiry.id})}" method="post">
+                        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                        <label class="application-date-picker">Meet-and-greet time<input name="meetGreetAt" type="datetime-local" th:value="${inquiry.meetGreetAt != null ? #temporals.format(inquiry.meetGreetAt, 'yyyy-MM-dd''T''HH:mm') : ''}"></label>
+                        <select name="meetGreetFormat" aria-label="Meet-and-greet format"><option value="">Choose format</option><option value="ONLINE" th:selected="${inquiry.meetGreetFormat == 'ONLINE'}">Virtual</option><option value="IN_PERSON" th:selected="${inquiry.meetGreetFormat == 'IN_PERSON'}">In person</option></select>
+                        <select name="stage" aria-label="Application decision"><option value="MEET_AND_GREET_SCHEDULED" selected>Keep scheduled</option><option value="APPROVED">Approve</option><option value="DECLINED">Decline</option></select>
+                        <button class="button button-small button-outline" type="submit">Update</button>
+                    </form>
+                </article>
+                <p class="application-empty" th:if="${#lists.size(applications.?[stage.name() == 'MEET_AND_GREET_SCHEDULED']) == 0}">No meet-and-greets scheduled.</p>
+            </section>
+            <section class="application-lane">
+                <h3>Approved <span th:text="${#lists.size(applications.?[stage.name() == 'APPROVED'])}">0</span></h3>
+                <article class="application-card" th:each="inquiry : ${applications}" th:if="${inquiry.stage.name() == 'APPROVED'}">
+                    <div class="application-card-heading"><strong th:text="${inquiry.animalName}">Animal</strong><span class="role-badge" th:text="${inquiry.type}">ADOPTION</span></div>
+                    <p th:text="${inquiry.applicantEmail}">Applicant</p><p th:text="${inquiry.compatibilityNotes}">Compatibility notes</p>
+                    <span class="application-date" th:text="${#temporals.format(inquiry.createdAt, 'yyyy-MM-dd')}">Date</span>
+                </article>
+                <p class="application-empty" th:if="${#lists.size(applications.?[stage.name() == 'APPROVED']) == 0}">No approved placements yet.</p>
+            </section>
+            <section class="application-lane">
+                <h3>Declined <span th:text="${#lists.size(applications.?[stage.name() == 'DECLINED'])}">0</span></h3>
+                <article class="application-card" th:each="inquiry : ${applications}" th:if="${inquiry.stage.name() == 'DECLINED'}">
+                    <div class="application-card-heading"><strong th:text="${inquiry.animalName}">Animal</strong><span class="role-badge" th:text="${inquiry.type}">ADOPTION</span></div>
+                    <p th:text="${inquiry.applicantEmail}">Applicant</p><p th:text="${inquiry.compatibilityNotes}">Compatibility notes</p>
+                    <span class="application-date" th:text="${#temporals.format(inquiry.createdAt, 'yyyy-MM-dd')}">Date</span>
+                </article>
+                <p class="application-empty" th:if="${#lists.size(applications.?[stage.name() == 'DECLINED']) == 0}">No declined applications.</p>
+            </section>
         </div>
     </section>
 </main>

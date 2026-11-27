@@ -36,6 +36,27 @@ public class Account {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    @Column(nullable = false, columnDefinition = "boolean not null default false")
+    private boolean archived;
+
+    @Column(name = "preferred_species", length = 50)
+    private String preferredSpecies;
+
+    @Column(name = "preferred_age_group", length = 24)
+    private String preferredAgeGroup;
+
+    @Column(name = "preferred_size", length = 24)
+    private String preferredSize;
+
+    @Column(name = "preferred_breed", length = 80)
+    private String preferredBreed;
+
+    @Column(name = "preferred_temperament", length = 32)
+    private String preferredTemperament;
+
+    @Column(name = "shelter_capacity")
+    private Integer shelterCapacity;
+
     protected Account() {
     }
 
@@ -71,6 +92,14 @@ public class Account {
         return role;
     }
 
+    public Integer getShelterCapacity() {
+        return shelterCapacity;
+    }
+
+    public void updateShelterCapacity(int shelterCapacity) {
+        this.shelterCapacity = shelterCapacity;
+    }
+
     public void updateRole(AccountRole role) {
         this.role = role;
     }
@@ -80,11 +109,42 @@ public class Account {
         this.email = email;
     }
 
+    public void updateName(String name) {
+        this.name = name;
+    }
+
     public void updatePassword(String passwordHash) {
         this.passwordHash = passwordHash;
     }
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public boolean isArchived() {
+        return archived;
+    }
+
+    public String getPreferredSpecies() { return preferredSpecies; }
+    public String getPreferredAgeGroup() { return preferredAgeGroup; }
+    public String getPreferredSize() { return preferredSize; }
+    public String getPreferredBreed() { return preferredBreed; }
+    public String getPreferredTemperament() { return preferredTemperament; }
+
+    public void updatePetPreferences(
+            String species, String ageGroup, String size, String breed, String temperament) {
+        preferredSpecies = species;
+        preferredAgeGroup = ageGroup;
+        preferredSize = size;
+        preferredBreed = breed;
+        preferredTemperament = temperament;
+    }
+
+    public void archive() {
+        archived = true;
+    }
+
+    public void restore() {
+        archived = false;
     }
 }

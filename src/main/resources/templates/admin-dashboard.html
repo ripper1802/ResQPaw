@@ -11,9 +11,12 @@
     <link rel="stylesheet" th:href="@{/css/styles.css}">
 </head>
 <body class="dashboard-page">
+<div th:replace="~{fragments/theme-toggle :: themeToggle}"></div>
 <header class="site-header">
-    <a class="brand" th:href="@{/}" aria-label="ResQPaw home"><span class="brand-mark" aria-hidden="true">♥</span><span>resq<span class="brand-accent">paw</span></span></a>
+    <a class="brand" th:href="@{/}" aria-label="ResQPaw home"><img class="brand-mark" th:src="@{/images/resqpaw-logo.png}" alt="ResQPaw logo" /><span>resq<span class="brand-accent">paw</span></span></a>
+    <a class="dashboard-home-link button button-small button-outline" th:href="@{/}">Home</a>
     <div class="header-actions">
+        <div th:replace="~{fragments/account-profile :: accountProfile}"></div>
         <span class="role-badge role-badge-admin">SYSTEM ADMINISTRATOR</span>
         <form th:action="@{/logout}" method="post">
             <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
@@ -28,6 +31,7 @@
         <p>Manage access, review operational indicators, and monitor the municipal rescue platform.</p>
     </section>
     <div class="notice notice-success" role="status" th:if="${successMessage}" th:text="${successMessage}"></div>
+    <div class="notice notice-error" role="alert" th:if="${errorMessage}" th:text="${errorMessage}"></div>
     <section class="stat-grid admin-stat-grid" aria-label="Municipal reports">
         <article class="stat-card"><span>Total accounts</span><strong th:text="${totalAccounts}">0</strong></article>
         <article class="stat-card"><span>Pending incidents</span><strong th:text="${pendingIncidents}">0</strong></article>
@@ -86,16 +90,34 @@
         </div>
         <div class="table-wrap">
             <table class="account-table">
-                <thead><tr><th>Name</th><th>Email</th><th>Current role</th><th>Joined</th><th>Assign role</th></tr></thead>
+                <thead><tr><th>Profile picture</th><th>Name</th><th>Email</th><th>Current role</th><th>Joined</th><th>Account status</th><th>Assign role</th><th>Manage</th></tr></thead>
                 <tbody>
                 <tr th:each="account : ${accounts}">
+                    <td><img class="account-avatar account-table-avatar" th:src="@{/account/profile-picture/{id}(id=${account.id})}" th:alt="|${account.name}'s profile picture|"></td>
                     <td th:text="${account.name}">Name</td>
                     <td th:text="${account.email}">email@example.com</td>
                     <td><span class="role-badge" th:text="${account.role.name() == 'USER' ? 'CITIZEN' : account.role}">CITIZEN</span></td>
                     <td th:text="${#temporals.format(account.createdAt, 'yyyy-MM-dd')}">2026-01-01</td>
+                    <td><span class="role-badge" th:text="${account.archived ? 'ARCHIVED' : 'ACTIVE'}">ACTIVE</span></td>
                     <td><form class="table-action-form" th:action="@{/admin/accounts/role}" method="post"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"><input type="hidden" name="email" th:value="${account.email}"><select name="role" aria-label="Assign account role"><option th:each="role : ${roles}" th:value="${role}" th:selected="${role == account.role}" th:text="${role.name() == 'USER' ? 'Citizen / Community Resident' : role}">Role</option></select><button class="button button-small button-outline" type="submit">Save</button></form></td>
+                    <td>
+                        <div class="table-action-form">
+                            <form th:if="${account.archived}" th:action="@{/admin/accounts/{id}/restore(id=${account.id})}" method="post">
+                                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                                <button class="button button-small button-outline" type="submit">Restore</button>
+                            </form>
+                            <form th:unless="${account.archived}" th:action="@{/admin/accounts/{id}/archive(id=${account.id})}" method="post">
+                                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                                <button class="button button-small button-outline" type="submit">Archive</button>
+                            </form>
+                            <form class="delete-account-form" th:action="@{/admin/accounts/{id}/delete(id=${account.id})}" method="post" th:attr="data-account-email=${account.email}">
+                                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                                <button class="button button-small button-outline" type="submit">Delete</button>
+                            </form>
+                        </div>
+                    </td>
                 </tr>
-                <tr th:if="${#lists.isEmpty(accounts)}"><td colspan="5">No accounts have registered yet.</td></tr>
+                <tr th:if="${#lists.isEmpty(accounts)}"><td colspan="8">No accounts have registered yet.</td></tr>
                 </tbody>
             </table>
         </div>
@@ -111,7 +133,8 @@
         </div>
     </section>
     <section class="dashboard-panel">
-        <div class="panel-heading"><div><p class="eyebrow">Audit trail</p><h2>Recent role changes</h2></div></div>
+        <div class="panel-heading"><div><p class="eyebrow">Access governance audit</p><h2>Recent role changes</h2></div></div>
+        <p class="panel-intro">Review recorded account-role updates and who made each change.</p>
         <div class="table-wrap">
             <table class="account-table">
                 <thead><tr><th>Changed</th><th>Administrator</th><th>Account</th><th>Previous role</th><th>New role</th></tr></thead>
@@ -128,5 +151,15 @@
         </div>
     </section>
 </main>
+<script>
+    document.querySelectorAll(".delete-account-form").forEach(form => {
+        form.addEventListener("submit", event => {
+            const email = form.dataset.accountEmail;
+            if (!window.confirm(`Permanently delete the account ${email}? This action cannot be undone.`)) {
+                event.preventDefault();
+            }
+        });
+    });
+</script>
 </body>
 </html>
