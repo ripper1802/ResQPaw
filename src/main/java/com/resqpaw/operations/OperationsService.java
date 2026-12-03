@@ -15,10 +15,14 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 public class OperationsService {
@@ -51,6 +55,7 @@ public class OperationsService {
     private final IncidentReportRepository incidentRepository;
     private final AdoptionApplicationRepository adoptionRepository;
     private final ShelterAnimalRepository animalRepository;
+    private final ShelterCareLogRepository shelterCareLogRepository;
     private final PartnerProgramRepository programRepository;
     private final LostFoundPetRepository lostFoundRepository;
     private final ForumPostRepository forumPostRepository;
@@ -67,6 +72,7 @@ public class OperationsService {
             IncidentReportRepository incidentRepository,
             AdoptionApplicationRepository adoptionRepository,
             ShelterAnimalRepository animalRepository,
+            ShelterCareLogRepository shelterCareLogRepository,
             PartnerProgramRepository programRepository,
             LostFoundPetRepository lostFoundRepository,
             ForumPostRepository forumPostRepository,
@@ -81,6 +87,7 @@ public class OperationsService {
         this.incidentRepository = incidentRepository;
         this.adoptionRepository = adoptionRepository;
         this.animalRepository = animalRepository;
+        this.shelterCareLogRepository = shelterCareLogRepository;
         this.programRepository = programRepository;
         this.lostFoundRepository = lostFoundRepository;
         this.forumPostRepository = forumPostRepository;
@@ -324,7 +331,11 @@ public class OperationsService {
         if (note != null && note.length() > 500) {
             throw new IllegalArgumentException("The decline note must be 500 characters or fewer.");
         }
-        deployment.decline(cleanOptional(note));
+        String declineNote = cleanOptional(note);
+        if (declineNote == null) {
+            throw new IllegalArgumentException("Please provide a reason for declining this deployment.");
+        }
+        deployment.decline(declineNote);
         rotateResponder(deployment.getResponderEmail());
     }
 
@@ -553,25 +564,36 @@ public class OperationsService {
         return applications;
     }
 
-    public List<AdoptionApplication> allApplications() {
-        return adoptionRepository.findAllByOrderByCreatedAtDesc();
-    }
-
     @Transactional
-    public void updateAdoptionStatus(Long id, AdoptionStatus status) {
-        updateAdoptionStage(id, AdoptionStage.valueOf(status.name()), null, null);
+    public List<AdoptionApplication> shelterApplications(Long shelterAccountId) {
+        List<Long> animalIds = shelterAnimalsForShelter(shelterAccountId).stream()
+                .map(ShelterAnimal::getId)
+                .toList();
+        return applicationsForAnimalIds(animalIds);
     }
 
     @Transactional
     public void updateAdoptionStatus(
-            Long id, AdoptionStage stage, LocalDateTime meetGreetAt, String meetGreetFormat) {
-        updateAdoptionStage(id, stage, meetGreetAt, meetGreetFormat);
+            Long id, Long shelterAccountId, String recordedBy,
+            AdoptionStatus status, String placementAgreementReference) {
+        updateAdoptionStage(id, shelterAccountId, AdoptionStage.valueOf(status.name()),
+                null, null, placementAgreementReference, recordedBy);
+    }
+
+    @Transactional
+    public void updateAdoptionStatus(
+            Long id, Long shelterAccountId, AdoptionStage stage, LocalDateTime meetGreetAt,
+            String meetGreetFormat, String placementAgreementReference, String recordedBy) {
+        updateAdoptionStage(
+                id, shelterAccountId, stage, meetGreetAt, meetGreetFormat, placementAgreementReference, recordedBy);
     }
 
     private void updateAdoptionStage(
-            Long id, AdoptionStage stage, LocalDateTime meetGreetAt, String meetGreetFormat) {
+            Long id, Long shelterAccountId, AdoptionStage stage, LocalDateTime meetGreetAt,
+            String meetGreetFormat, String placementAgreementReference, String recordedBy) {
         AdoptionApplication application = adoptionRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Adoption application not found."));
+        ShelterAnimal animal = ownedShelterAnimal(application.getAnimalId(), shelterAccountId);
         if (stage == AdoptionStage.MEET_AND_GREET_SCHEDULED
                 && (meetGreetAt == null || meetGreetFormat == null
                 || !List.of("ONLINE", "IN_PERSON").contains(meetGreetFormat)
@@ -588,12 +610,15 @@ public class OperationsService {
             throw new IllegalArgumentException("Move the application through screening before changing its stage.");
         }
         if (stage == AdoptionStage.APPROVED) {
-            ShelterAnimal animal = animalRepository.findById(application.getAnimalId())
-                    .filter(candidate -> candidate.isAvailable()
-                            && candidate.getStatus() == ShelterStatus.IN_CARE)
-                    .filter(candidate -> !candidate.isInQuarantine())
-                    .orElseThrow(() -> new IllegalArgumentException(
-                            "This animal is no longer available for placement."));
+            if (placementAgreementReference == null || placementAgreementReference.isBlank()
+                    || placementAgreementReference.length() > 120) {
+                throw new IllegalArgumentException(
+                        "Enter the signed placement agreement reference before approving this application.");
+            }
+            if (!animal.isAvailable() || animal.getStatus() != ShelterStatus.IN_CARE
+                    || animal.isInQuarantine() || animal.isOnLegalHold()) {
+                throw new IllegalArgumentException("This animal is not cleared for placement.");
+            }
             animal.updateStatus(application.getType() == AdoptionType.FOSTER
                     ? ShelterStatus.FOSTERED : ShelterStatus.ADOPTED);
         }
@@ -602,8 +627,15 @@ public class OperationsService {
                 && meetGreetAt.isAfter(LocalDateTime.now())) {
             application.scheduleMeetAndGreet(meetGreetAt, meetGreetFormat);
         }
-        application.updateStage(stage);
+        application.updateStage(stage,
+                stage == AdoptionStage.APPROVED ? placementAgreementReference.trim() : null);
         application.getStatusHistory().add(new AdoptionStatusEvent(application, stage));
+        if (stage == AdoptionStage.APPROVED) {
+            shelterCareLogRepository.save(new ShelterCareLog(
+                    animal, ShelterCareType.OTHER,
+                    "Placement approved; agreement " + placementAgreementReference.trim(),
+                    animal.getCurrentLocation(), recordedBy));
+        }
     }
 
     @Transactional
@@ -660,8 +692,126 @@ public class OperationsService {
         return animalRepository.save(animal);
     }
 
+    @Transactional
+    public ShelterAnimal intakeAnimal(
+            String name, String species, String source, LocalDate intakeDate, LocalDate quarantineUntil,
+            String vaccinationHistory, List<AnimalCompatibility> compatibilityTags, boolean available,
+            String breed, String ageGroup, String size, Long shelterAccountId,
+            String microchipId, String intakeNotes, LocalDate legalHoldUntil,
+            String currentLocation, String assignedCaregiver, MultipartFile intakePhoto) throws IOException {
+        String cleanedMicrochipId = cleanOptional(microchipId);
+        if (cleanedMicrochipId != null) {
+            cleanedMicrochipId = cleanedMicrochipId.toUpperCase(Locale.ROOT);
+            if (cleanedMicrochipId.length() > 64
+                    || animalRepository.existsByMicrochipIdIgnoreCase(cleanedMicrochipId)) {
+                throw new IllegalArgumentException("Enter a unique microchip ID of 64 characters or fewer.");
+            }
+        }
+        if ((intakeNotes != null && intakeNotes.length() > 2000)
+                || (currentLocation != null && currentLocation.length() > 120)
+                || (assignedCaregiver != null && assignedCaregiver.length() > 100)) {
+            throw new IllegalArgumentException("Check the intake notes, location, and caregiver fields.");
+        }
+        byte[] photoData = null;
+        String photoContentType = null;
+        if (intakePhoto != null && !intakePhoto.isEmpty()) {
+            photoContentType = intakePhoto.getContentType();
+            if (intakePhoto.getSize() > MAX_PHOTO_BYTES) {
+                throw new IllegalArgumentException("Intake photos must be 5 MB or smaller.");
+            }
+            if (photoContentType == null
+                    || !ALLOWED_IMAGE_TYPES.contains(photoContentType.toLowerCase(Locale.ROOT))) {
+                throw new IllegalArgumentException("Upload a JPEG, PNG, WebP, or GIF intake photo.");
+            }
+            photoData = intakePhoto.getBytes();
+        }
+
+        if (available && ((quarantineUntil != null && quarantineUntil.isAfter(LocalDate.now()))
+                || (legalHoldUntil != null && !legalHoldUntil.isBefore(LocalDate.now())))) {
+            throw new IllegalArgumentException("Animals under quarantine or legal hold cannot be listed.");
+        }
+        ShelterAnimal animal = intakeAnimal(name, species, source, intakeDate, quarantineUntil,
+                vaccinationHistory, compatibilityTags, available, breed, ageGroup, size, shelterAccountId);
+        animal.updateIntakeDetails(
+                cleanedMicrochipId, cleanOptional(intakeNotes), legalHoldUntil,
+                cleanOptional(currentLocation), cleanOptional(assignedCaregiver), photoData, photoContentType);
+        return animalRepository.save(animal);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ShelterAnimal> shelterAnimalsForShelter(Long shelterAccountId) {
+        activeShelterAccount(shelterAccountId);
+        return animalRepository.findByShelterAccountIdOrderByIntakeDateDesc(shelterAccountId);
+    }
+
     public List<ShelterAnimal> allShelterAnimals() {
         return animalRepository.findAllByOrderByIntakeDateDesc();
+    }
+
+    @Transactional(readOnly = true)
+    public List<ShelterAnimal> unassignedShelterAnimals() {
+        return animalRepository.findByShelterAccountIdIsNullOrderByIntakeDateDesc();
+    }
+
+    @Transactional(readOnly = true)
+    public Map<Long, List<ShelterCareLog>> shelterCareLogs(Collection<Long> animalIds) {
+        if (animalIds == null || animalIds.isEmpty()) {
+            return Map.of();
+        }
+        return shelterCareLogRepository.findAllByAnimal_IdInOrderByCreatedAtDesc(animalIds).stream()
+                .collect(Collectors.groupingBy(
+                        ShelterCareLog::getAnimalId, LinkedHashMap::new, Collectors.toList()));
+    }
+
+    private List<AdoptionApplication> applicationsForAnimalIds(Collection<Long> animalIds) {
+        if (animalIds.isEmpty()) {
+            return List.of();
+        }
+        List<AdoptionApplication> applications =
+                adoptionRepository.findAllByAnimalIdInOrderByCreatedAtDesc(animalIds);
+        applications.forEach(application -> application.getStatusHistory().size());
+        return applications;
+    }
+
+    @Transactional
+    public void addShelterCareLog(
+            Long animalId, Long shelterAccountId, String recordedBy, ShelterCareType type,
+            String notes, String currentLocation, String assignedCaregiver) {
+        ShelterAnimal animal = ownedShelterAnimal(animalId, shelterAccountId);
+        if (type == null || notes == null || notes.isBlank() || notes.length() > 2000
+                || (currentLocation != null && currentLocation.length() > 120)
+                || (assignedCaregiver != null && assignedCaregiver.length() > 100)) {
+            throw new IllegalArgumentException("Add a care type and note within the allowed limits.");
+        }
+        String location = cleanOptional(currentLocation);
+        String caregiver = cleanOptional(assignedCaregiver);
+        animal.updateCareAssignment(location, caregiver);
+        shelterCareLogRepository.save(new ShelterCareLog(
+                animal, type, notes.trim(), animal.getCurrentLocation(), recordedBy));
+    }
+
+    @Transactional(readOnly = true)
+    public ShelterAnimal shelterAnimalPhoto(Long animalId, Long shelterAccountId) {
+        ShelterAnimal animal = animalRepository.findById(animalId)
+                .orElseThrow(() -> new IllegalArgumentException("Shelter animal not found."));
+        activeShelterAccount(shelterAccountId);
+        if (!shelterAccountId.equals(animal.getShelterAccountId())) {
+            throw new AccessDeniedException("This animal is not assigned to your shelter.");
+        }
+        if (animal.getIntakePhotoData() == null) {
+            throw new IllegalArgumentException("No intake photo is available.");
+        }
+        return animal;
+    }
+
+    private ShelterAnimal ownedShelterAnimal(Long animalId, Long shelterAccountId) {
+        activeShelterAccount(shelterAccountId);
+        ShelterAnimal animal = animalRepository.findById(animalId)
+                .orElseThrow(() -> new IllegalArgumentException("Shelter animal not found."));
+        if (!shelterAccountId.equals(animal.getShelterAccountId())) {
+            throw new AccessDeniedException("This animal is not assigned to your shelter.");
+        }
+        return animal;
     }
 
     public List<ShelterAnimal> availableAnimals() {
@@ -674,6 +824,7 @@ public class OperationsService {
         return animalRepository.findByAvailableTrueOrderByNameAsc().stream()
                 .filter(animal -> animal.getStatus() == ShelterStatus.IN_CARE)
                 .filter(animal -> !animal.isInQuarantine())
+                .filter(animal -> !animal.isOnLegalHold())
                 .filter(animal -> animal.matchesAnyCompatibilityTag(requestedTags))
                 .toList();
     }
@@ -863,29 +1014,65 @@ public class OperationsService {
     }
 
     @Transactional
-    public void updateMedicalRecord(Long id, LocalDate quarantineUntil, String vaccinationHistory) {
-        ShelterAnimal animal = animalRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Shelter animal not found."));
+    public void updateMedicalRecord(
+            Long id, Long shelterAccountId, String recordedBy,
+            LocalDate quarantineUntil, LocalDate legalHoldUntil, String vaccinationHistory) {
+        ShelterAnimal animal = ownedShelterAnimal(id, shelterAccountId);
         if (vaccinationHistory == null || vaccinationHistory.length() > 2000
                 || (quarantineUntil != null && quarantineUntil.isBefore(animal.getIntakeDate()))) {
             throw new IllegalArgumentException("Enter a valid vaccination history and quarantine end date.");
         }
         animal.updateMedicalRecord(quarantineUntil, vaccinationHistory.trim());
+        animal.updateLegalHoldUntil(legalHoldUntil);
+        if (animal.isInQuarantine() || animal.isOnLegalHold()) {
+            animal.setAvailable(false);
+        }
+        shelterCareLogRepository.save(new ShelterCareLog(
+                animal, ShelterCareType.MEDICAL,
+                vaccinationHistory.isBlank() ? "Medical, quarantine, or legal-hold record updated."
+                        : vaccinationHistory.trim(),
+                animal.getCurrentLocation(), recordedBy));
     }
 
     @Transactional
-    public void updateShelterStatus(Long id, ShelterStatus status) {
-        ShelterAnimal animal = animalRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Shelter animal not found."));
+    public void updateShelterStatus(
+            Long id, Long shelterAccountId, String recordedBy,
+            ShelterStatus status, String outcomeNote) {
+        ShelterAnimal animal = ownedShelterAnimal(id, shelterAccountId);
+        if (status == null) {
+            throw new IllegalArgumentException("Choose a valid placement status.");
+        }
+        if (status == ShelterStatus.ADOPTED || status == ShelterStatus.FOSTERED) {
+            throw new IllegalArgumentException(
+                    "Complete adoption and foster placements through their application or foster workflow.");
+        }
+        ShelterStatus previousStatus = animal.getStatus();
+        if (previousStatus != ShelterStatus.IN_CARE && status != previousStatus) {
+            throw new IllegalArgumentException("A completed placement outcome cannot be changed here.");
+        }
+        if (previousStatus != status && status != ShelterStatus.IN_CARE
+                && (outcomeNote == null || outcomeNote.isBlank() || outcomeNote.length() > 500)) {
+            throw new IllegalArgumentException(
+                    "Add an outcome note of 500 characters or fewer before closing the shelter record.");
+        }
         animal.updateStatus(status);
+        if (previousStatus != status) {
+            shelterCareLogRepository.save(new ShelterCareLog(
+                    animal, ShelterCareType.OTHER,
+                    "Placement status changed from " + previousStatus + " to " + status
+                            + (outcomeNote == null || outcomeNote.isBlank() ? "" : ": " + outcomeNote.trim()),
+                    animal.getCurrentLocation(), recordedBy));
+        }
     }
 
     @Transactional
-    public void updateAnimalAvailability(Long id, boolean available) {
-        ShelterAnimal animal = animalRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Shelter animal not found."));
+    public void updateAnimalAvailability(Long id, Long shelterAccountId, boolean available) {
+        ShelterAnimal animal = ownedShelterAnimal(id, shelterAccountId);
         if (animal.getStatus() != ShelterStatus.IN_CARE) {
             throw new IllegalArgumentException("Only animals currently in care can be listed.");
+        }
+        if (available && (animal.isInQuarantine() || animal.isOnLegalHold())) {
+            throw new IllegalArgumentException("Animals under quarantine or legal hold cannot be listed.");
         }
         animal.setAvailable(available);
     }
@@ -928,6 +1115,7 @@ public class OperationsService {
         return animalRepository.findAllByOrderByIntakeDateDesc().stream()
                 .filter(animal -> animal.getStatus() == ShelterStatus.IN_CARE)
                 .filter(animal -> !animal.isInQuarantine())
+                .filter(animal -> !animal.isOnLegalHold())
                 .filter(animal -> !fosterAssignmentRepository.existsByAnimalIdAndStatus(animal.getId(), "ACTIVE"))
                 .toList();
     }
@@ -980,7 +1168,7 @@ public class OperationsService {
         }
         ShelterAnimal animal = animalRepository.findById(animalId)
                 .orElseThrow(() -> new IllegalArgumentException("Shelter animal not found."));
-        if (animal.getStatus() != ShelterStatus.IN_CARE || animal.isInQuarantine()
+        if (animal.getStatus() != ShelterStatus.IN_CARE || animal.isInQuarantine() || animal.isOnLegalHold()
                 || fosterAssignmentRepository.existsByAnimalIdAndStatus(animalId, "ACTIVE")) {
             throw new IllegalArgumentException("Choose an unassigned animal that is cleared and in shelter care.");
         }

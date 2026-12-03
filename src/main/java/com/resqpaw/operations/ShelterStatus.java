@@ -5,5 +5,6 @@ public enum ShelterStatus {
     ADOPTED,
     FOSTERED,
     TRANSFERRED,
+    RECLAIMED,
     RELEASED
 }

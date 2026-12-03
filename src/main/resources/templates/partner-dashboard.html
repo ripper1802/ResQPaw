@@ -10,12 +10,12 @@
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&amp;family=Manrope:wght@500;600;700;800&amp;display=swap" rel="stylesheet">
     <link rel="stylesheet" th:href="@{/css/styles.css}">
 </head>
-<body class="dashboard-page">
+<body class="dashboard-page partner-dashboard-page">
 <div th:replace="~{fragments/theme-toggle :: themeToggle}"></div>
 <header class="site-header">
     <a class="brand" th:href="@{/}" aria-label="ResQPaw home"><img class="brand-mark" th:src="@{/images/resqpaw-logo.png}" alt="ResQPaw logo" /><span>resq<span class="brand-accent">paw</span></span></a>
     <a class="dashboard-home-link button button-small button-outline" th:href="@{/}">Home</a>
-    <div class="header-actions"><div th:replace="~{fragments/account-profile :: accountProfile}"></div><span class="role-badge role-badge-admin">WELFARE PARTNER</span><form th:action="@{/logout}" method="post"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"><button class="button button-small button-outline" type="submit">Sign out</button></form></div>
+    <div class="header-actions"><span class="role-badge role-badge-admin">WELFARE PARTNER</span><form th:action="@{/logout}" method="post"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"><button class="button button-small button-outline" type="submit">Sign out</button></form></div>
 </header>
 <main class="dashboard-wrap">
     <section class="dashboard-heading">
@@ -24,22 +24,87 @@
         <p>Coordinate rescue support, foster care, volunteers, and shared resources across the municipal network.</p>
     </section>
     <div class="notice notice-success" role="status" th:if="${successMessage}" th:text="${successMessage}"></div>
-    <div class="notice notice-error" role="alert" th:if="${errorMmessage}" th:text="${errorMessage}"></div>
+    <div class="notice notice-error" role="alert" th:if="${errorMessage}" th:text="${errorMessage}"></div>
     <div class="partner-dashboard-layout">
-        <nav class="partner-page-nav" aria-label="Welfare account pages">
-            <p class="partner-page-nav-title">Welfare workspace</p>
-            <a th:href="@{/partner/dashboard}" th:classappend="${currentPage == 'dashboard'} ? 'active'" th:aria-current="${currentPage == 'dashboard' ? 'page' : null}"><span aria-hidden="true">🏠</span><strong>Overview</strong></a>
-            <a th:href="@{/partner/responders}" th:classappend="${currentPage == 'responders'} ? 'active'" th:aria-current="${currentPage == 'responders' ? 'page' : null}"><span aria-hidden="true">🚑</span><strong>Responders</strong></a>
-            <a th:href="@{/partner/programs}" th:classappend="${currentPage == 'programs'} ? 'active'" th:aria-current="${currentPage == 'programs' ? 'page' : null}"><span aria-hidden="true">📅</span><strong>Programs</strong></a>
-            <a th:href="@{/partner/foster-care}" th:classappend="${currentPage == 'foster-care'} ? 'active'" th:aria-current="${currentPage == 'foster-care' ? 'page' : null}"><span aria-hidden="true">🏡</span><strong>Foster care</strong></a>
-            <a th:href="@{/partner/volunteers}" th:classappend="${currentPage == 'volunteers'} ? 'active'" th:aria-current="${currentPage == 'volunteers' ? 'page' : null}"><span aria-hidden="true">🤝</span><strong>Volunteers</strong></a>
-            <a th:href="@{/partner/aid}" th:classappend="${currentPage == 'aid'} ? 'active'" th:aria-current="${currentPage == 'aid' ? 'page' : null}"><span aria-hidden="true">📦</span><strong>Aid board</strong></a>
-            <a th:href="@{/partner/incidents}" th:classappend="${currentPage == 'incidents'} ? 'active'" th:aria-current="${currentPage == 'incidents' ? 'page' : null}"><span aria-hidden="true">📍</span><strong>Incident reports</strong></a>
-            <a th:href="@{/partner/shelter}" th:classappend="${currentPage == 'shelter'} ? 'active'" th:aria-current="${currentPage == 'shelter' ? 'page' : null}"><span aria-hidden="true">🐾</span><strong>Shelter inventory</strong></a>
-            <a th:href="@{/partner/deployments}" th:classappend="${currentPage == 'deployments'} ? 'active'" th:aria-current="${currentPage == 'deployments' ? 'page' : null}"><span aria-hidden="true">🧭</span><strong>Dispatch history</strong></a>
-        </nav>
+        <aside class="partner-sidebar" aria-label="Welfare workspace">
+            <section class="partner-sidebar-profile" aria-label="Welfare account profile" th:if="${!profileEditMode}">
+                <img class="account-avatar" th:src="@{/account/profile-picture/{id}(id=${currentAccount.id})}"
+                     th:alt="|${currentAccount.name}'s profile picture|">
+                <div class="partner-sidebar-profile-copy">
+                    <strong th:text="${currentAccount.name}">Welfare partner</strong>
+                    <span th:text="${currentAccount.email}">partner@example.com</span>
+                </div>
+                <a class="partner-profile-edit" th:href="@{/partner/dashboard(editProfile=true)}">
+                    <span aria-hidden="true">⚙</span><strong>Edit profile</strong>
+                </a>
+            </section>
+            <nav class="partner-page-nav" aria-label="Welfare account pages">
+                <p class="partner-page-nav-title">Welfare workspace</p>
+                <a th:href="@{/partner/dashboard}" th:classappend="${currentPage == 'dashboard'} ? 'active'" th:aria-current="${currentPage == 'dashboard' ? 'page' : null}"><span aria-hidden="true">🏠</span><strong>Overview</strong></a>
+                <a th:href="@{/partner/responders}" th:classappend="${currentPage == 'responders'} ? 'active'" th:aria-current="${currentPage == 'responders' ? 'page' : null}"><span aria-hidden="true">🚑</span><strong>Responders</strong></a>
+                <a th:href="@{/partner/programs}" th:classappend="${currentPage == 'programs'} ? 'active'" th:aria-current="${currentPage == 'programs' ? 'page' : null}"><span aria-hidden="true">📅</span><strong>Programs</strong></a>
+                <a th:href="@{/partner/foster-care}" th:classappend="${currentPage == 'foster-care'} ? 'active'" th:aria-current="${currentPage == 'foster-care' ? 'page' : null}"><span aria-hidden="true">🏡</span><strong>Foster care</strong></a>
+                <a th:href="@{/partner/volunteers}" th:classappend="${currentPage == 'volunteers'} ? 'active'" th:aria-current="${currentPage == 'volunteers' ? 'page' : null}"><span aria-hidden="true">🤝</span><strong>Volunteers</strong></a>
+                <a th:href="@{/partner/aid}" th:classappend="${currentPage == 'aid'} ? 'active'" th:aria-current="${currentPage == 'aid' ? 'page' : null}"><span aria-hidden="true">📦</span><strong>Aid board</strong></a>
+                <a th:href="@{/partner/incidents}" th:classappend="${currentPage == 'incidents'} ? 'active'" th:aria-current="${currentPage == 'incidents' ? 'page' : null}"><span aria-hidden="true">📍</span><strong>Incident reports</strong></a>
+                <a th:href="@{/partner/shelter}" th:classappend="${currentPage == 'shelter'} ? 'active'" th:aria-current="${currentPage == 'shelter' ? 'page' : null}"><span aria-hidden="true">🐾</span><strong>Shelter inventory</strong></a>
+                <a th:href="@{/partner/deployments}" th:classappend="${currentPage == 'deployments'} ? 'active'" th:aria-current="${currentPage == 'deployments' ? 'page' : null}"><span aria-hidden="true">🧭</span><strong>Dispatch history</strong></a>
+            </nav>
+        </aside>
         <div class="partner-dashboard-content">
-    <section class="stat-grid partner-stat-grid" aria-label="Regional network overview" th:if="${currentPage == 'dashboard'}">
+    <section class="dashboard-panel partner-profile-editor" th:if="${profileEditMode}">
+        <div class="panel-heading">
+            <div><p class="eyebrow">Welfare workspace</p><h2>Edit profile</h2></div>
+            <a class="button button-small button-outline" th:href="@{/partner/dashboard}">Cancel</a>
+        </div>
+        <div class="partner-profile-editor-grid">
+            <div class="partner-profile-photo">
+                <button class="partner-profile-picture-view" type="button"
+                        aria-haspopup="dialog" aria-controls="partner-profile-picture-dialog"
+                        onclick="document.body.classList.add('partner-photo-open'); document.getElementById('partner-profile-picture-dialog').showModal()">
+                    <img class="profile-picture-preview"
+                         th:src="@{/account/profile-picture/{id}(id=${currentAccount.id})}"
+                         th:alt="|${currentAccount.name}'s profile picture|">
+                    <span>View profile photo</span>
+                </button>
+                <dialog class="partner-profile-picture-dialog" id="partner-profile-picture-dialog"
+                        aria-label="Profile photo"
+                        onclose="document.body.classList.remove('partner-photo-open')">
+                    <form method="dialog" class="partner-profile-dialog-actions">
+                        <button class="button button-small button-outline" type="submit" autofocus>← Back to edit profile</button>
+                    </form>
+                    <img class="partner-profile-picture-expanded"
+                         th:src="@{/account/profile-picture/{id}(id=${currentAccount.id})}"
+                         th:alt="|Full-size profile picture for ${currentAccount.name}|">
+                </dialog>
+                <form class="profile-picture-upload-form" th:action="@{/account/profile-picture}" method="post" enctype="multipart/form-data">
+                    <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                    <input type="hidden" name="returnToPartnerDashboard" value="true">
+                    <input class="visually-hidden" id="partner-profile-picture-upload" type="file" name="picture"
+                           accept="image/png,image/jpeg" required aria-label="Choose profile picture"
+                           onchange="this.form.submit()">
+                    <label class="button button-small button-outline" for="partner-profile-picture-upload">Change photo</label>
+                </form>
+            </div>
+            <form class="registration-form account-name-form" th:action="@{/account/profile}" method="post">
+                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                <input type="hidden" name="returnToPartnerDashboard" value="true">
+                <div class="form-field">
+                    <label for="partner-profile-name">Your name</label>
+                    <input id="partner-profile-name" name="name" type="text"
+                           th:value="${profileEditName != null ? profileEditName : currentAccount.name}"
+                           required maxlength="80" autocomplete="name">
+                </div>
+                <div class="form-field">
+                    <label for="partner-profile-password">Current password</label>
+                    <input id="partner-profile-password" name="currentPassword" type="password"
+                           required autocomplete="current-password">
+                </div>
+                <button class="button button-primary form-submit" type="submit">Save name <span aria-hidden="true">→</span></button>
+            </form>
+        </div>
+    </section>
+    <section class="stat-grid partner-stat-grid" aria-label="Regional network overview" th:if="${currentPage == 'dashboard' and !profileEditMode}">
         <article class="stat-card"><span>Shared rescue reports</span><strong th:text="${#lists.size(incidents)}">0</strong></article>
         <article class="stat-card"><span>Foster homes verified</span><strong th:text="${#lists.size(fosterCaregivers.?[verified])}">0</strong></article>
         <article class="stat-card"><span>Open aid listings</span><strong th:text="${#lists.size(aidListings.?[status == 'OPEN'])}">0</strong></article>
@@ -145,7 +210,7 @@
     <div th:if="${currentPage == 'volunteers' or currentPage == 'aid'}">
         <section class="dashboard-panel" th:if="${currentPage == 'volunteers'}">
             <div class="panel-heading"><div><p class="eyebrow">Volunteer coordination</p><h2>Onboard volunteers</h2></div></div>
-            <form class="workflow-form" th:action="@{/partner/volunteers}" method="post">
+            <form class="workflow-form partner-volunteer-form" th:action="@{/partner/volunteers}" method="post">
                 <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
                 <div class="form-field"><label for="volunteer-name">Volunteer name</label><input id="volunteer-name" name="name" required maxlength="100"></div>
                 <div class="form-field"><label for="volunteer-email">Email</label><input id="volunteer-email" name="email" type="email" required maxlength="254"></div>

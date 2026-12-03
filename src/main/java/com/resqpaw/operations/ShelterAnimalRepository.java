@@ -8,7 +8,15 @@ public interface ShelterAnimalRepository extends JpaRepository<ShelterAnimal, Lo
 
     List<ShelterAnimal> findAllByOrderByIntakeDateDesc();
 
+    List<ShelterAnimal> findByShelterAccountIdOrShelterAccountIdIsNullOrderByIntakeDateDesc(Long shelterAccountId);
+
+    List<ShelterAnimal> findByShelterAccountIdOrderByIntakeDateDesc(Long shelterAccountId);
+
+    List<ShelterAnimal> findByShelterAccountIdIsNullOrderByIntakeDateDesc();
+
     List<ShelterAnimal> findByAvailableTrueOrderByNameAsc();
+
+    boolean existsByMicrochipIdIgnoreCase(String microchipId);
 
     long countByStatus(ShelterStatus status);
 

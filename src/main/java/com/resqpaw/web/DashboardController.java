@@ -8,6 +8,7 @@ import com.resqpaw.account.DuplicateEmailException;
 import com.resqpaw.account.InvalidCurrentPasswordException;
 import com.resqpaw.operations.AnimalCompatibility;
 import com.resqpaw.operations.ForumCategory;
+import com.resqpaw.operations.IncidentStatus;
 import com.resqpaw.operations.IncidentType;
 import com.resqpaw.operations.IncidentUrgency;
 import com.resqpaw.operations.LostFoundStatus;
@@ -70,9 +71,12 @@ public class DashboardController {
 
     @GetMapping("/user/dashboard")
     public String userDashboard(
+            @RequestParam(defaultValue = "false") boolean editProfile,
             @AuthenticationPrincipal UserDetails userDetails,
             Model model) {
-        return renderCitizenPage("home", userDetails, model, false, null);
+        String view = renderCitizenPage("home", userDetails, model, false, null);
+        model.addAttribute("profileEditMode", editProfile);
+        return view;
     }
 
     @GetMapping("/user/incidents")
@@ -119,8 +123,18 @@ public class DashboardController {
         model.addAttribute("currentAccount", account);
         model.addAttribute("account", account);
         model.addAttribute("profileForm", profileForm);
+        model.addAttribute("profileEditMode", false);
         model.addAttribute("updated", updated && currentPage.equals("profile"));
         switch (currentPage) {
+            case "home" -> {
+                var incidents = operationsService.citizenReports(account.getEmail());
+                long resolvedCount = incidents.stream()
+                        .filter(incident -> incident.getStatus() == IncidentStatus.RESOLVED)
+                        .count();
+                model.addAttribute("incidentReportsSubmitted", incidents.size());
+                model.addAttribute("incidentReportsInProgress", incidents.size() - resolvedCount);
+                model.addAttribute("incidentReportsResolved", resolvedCount);
+            }
             case "incidents" -> {
                 model.addAttribute("incidents", operationsService.citizenReports(account.getEmail()));
                 model.addAttribute("incidentTypes", IncidentType.values());
@@ -163,11 +177,15 @@ public class DashboardController {
         return "redirect:/user/adoption";
     }
 
-    @PostMapping("/user/profile")
+    @PostMapping({"/user/profile", "/shelter/profile", "/responder/profile", "/admin/profile"})
     public String updateProfile(
             @Valid @ModelAttribute("profileForm") AccountProfileForm profileForm,
             BindingResult bindingResult,
             @AuthenticationPrincipal UserDetails userDetails,
+            @RequestParam(defaultValue = "false") boolean returnToUserDashboard,
+            @RequestParam(defaultValue = "false") boolean returnToShelterDashboard,
+            @RequestParam(defaultValue = "false") boolean returnToResponderDashboard,
+            @RequestParam(defaultValue = "false") boolean returnToAdminDashboard,
             Model model,
             RedirectAttributes redirectAttributes,
             HttpServletRequest request,
@@ -182,7 +200,18 @@ public class DashboardController {
             }
         }
         if (bindingResult.hasErrors()) {
-            return renderProfileWithErrors(userDetails, model);
+            if (returnToShelterDashboard) {
+                return redirectToProfileEditor("shelter", profileForm, bindingResult, redirectAttributes);
+            }
+            if (returnToResponderDashboard) {
+                return redirectToProfileEditor("responder", profileForm, bindingResult, redirectAttributes);
+            }
+            if (returnToAdminDashboard) {
+                return redirectToProfileEditor("admin", profileForm, bindingResult, redirectAttributes);
+            }
+            return returnToUserDashboard
+                    ? renderCitizenProfileEditorWithErrors(userDetails, profileForm, bindingResult, model)
+                    : renderProfileWithErrors(userDetails, model);
         }
 
         try {
@@ -200,27 +229,98 @@ public class DashboardController {
             request.getSession(true);
             request.changeSessionId();
             securityContextRepository.saveContext(context, request, response);
+            if (returnToShelterDashboard) {
+                redirectAttributes.addFlashAttribute("successMessage", "Your profile was updated.");
+                return "redirect:/shelter/dashboard?editProfile=true";
+            }
+            if (returnToResponderDashboard) {
+                redirectAttributes.addFlashAttribute("successMessage", "Your profile was updated.");
+                return "redirect:/responder/dashboard?editProfile=true";
+            }
+            if (returnToAdminDashboard) {
+                redirectAttributes.addFlashAttribute("successMessage", "Your profile was updated.");
+                return "redirect:/admin/dashboard?editProfile=true";
+            }
+            if (returnToUserDashboard) {
+                redirectAttributes.addFlashAttribute("successMessage", "Your profile was updated.");
+                return "redirect:/user/dashboard?editProfile=true";
+            }
             redirectAttributes.addAttribute("updated", "true");
             return "redirect:/user/profile";
         } catch (DuplicateEmailException exception) {
             bindingResult.rejectValue("email", "duplicate", "An account with this email already exists.");
-            return renderProfileWithErrors(userDetails, model);
+            if (returnToShelterDashboard) {
+                return redirectToProfileEditor("shelter", profileForm, bindingResult, redirectAttributes);
+            }
+            if (returnToResponderDashboard) {
+                return redirectToProfileEditor("responder", profileForm, bindingResult, redirectAttributes);
+            }
+            if (returnToAdminDashboard) {
+                return redirectToProfileEditor("admin", profileForm, bindingResult, redirectAttributes);
+            }
+            return returnToUserDashboard
+                    ? renderCitizenProfileEditorWithErrors(userDetails, profileForm, bindingResult, model)
+                    : renderProfileWithErrors(userDetails, model);
         } catch (InvalidCurrentPasswordException exception) {
             bindingResult.rejectValue("currentPassword", "invalid",
                     "Your current password is incorrect.");
-            return renderProfileWithErrors(userDetails, model);
+            if (returnToShelterDashboard) {
+                return redirectToProfileEditor("shelter", profileForm, bindingResult, redirectAttributes);
+            }
+            if (returnToResponderDashboard) {
+                return redirectToProfileEditor("responder", profileForm, bindingResult, redirectAttributes);
+            }
+            if (returnToAdminDashboard) {
+                return redirectToProfileEditor("admin", profileForm, bindingResult, redirectAttributes);
+            }
+            return returnToUserDashboard
+                    ? renderCitizenProfileEditorWithErrors(userDetails, profileForm, bindingResult, model)
+                    : renderProfileWithErrors(userDetails, model);
         } catch (IllegalArgumentException exception) {
             bindingResult.rejectValue("newPassword", "invalid", exception.getMessage());
-            return renderProfileWithErrors(userDetails, model);
+            if (returnToShelterDashboard) {
+                return redirectToProfileEditor("shelter", profileForm, bindingResult, redirectAttributes);
+            }
+            if (returnToResponderDashboard) {
+                return redirectToProfileEditor("responder", profileForm, bindingResult, redirectAttributes);
+            }
+            if (returnToAdminDashboard) {
+                return redirectToProfileEditor("admin", profileForm, bindingResult, redirectAttributes);
+            }
+            return returnToUserDashboard
+                    ? renderCitizenProfileEditorWithErrors(userDetails, profileForm, bindingResult, model)
+                    : renderProfileWithErrors(userDetails, model);
         }
+    }
+
+    private String redirectToProfileEditor(
+            String dashboard,
+            AccountProfileForm profileForm,
+            BindingResult bindingResult,
+            RedirectAttributes redirectAttributes) {
+        profileForm.setCurrentPassword("");
+        profileForm.setNewPassword("");
+        redirectAttributes.addFlashAttribute("profileForm", profileForm);
+        redirectAttributes.addFlashAttribute(
+                BindingResult.MODEL_KEY_PREFIX + "profileForm", bindingResult);
+        return "redirect:/" + dashboard + "/dashboard?editProfile=true";
     }
 
     @GetMapping("/admin/dashboard")
     public String adminDashboard(
+            @RequestParam(defaultValue = "false") boolean editProfile,
             @AuthenticationPrincipal UserDetails userDetails,
             Model model) {
         adminDashboardService.populate(model);
-        model.addAttribute("currentAccount", accountService.findByEmail(userDetails.getUsername()));
+        Account account = accountService.findByEmail(userDetails.getUsername());
+        model.addAttribute("currentAccount", account);
+        model.addAttribute("profileEditMode", editProfile);
+        if (!model.containsAttribute("profileForm")) {
+            AccountProfileForm profileForm = new AccountProfileForm();
+            profileForm.setName(account.getName());
+            profileForm.setEmail(account.getEmail());
+            model.addAttribute("profileForm", profileForm);
+        }
         if (!model.containsAttribute("staffAccountForm")) {
             model.addAttribute("staffAccountForm", new AccountRegistrationForm());
         }
@@ -232,7 +332,20 @@ public class DashboardController {
         model.addAttribute("currentAccount", account);
         model.addAttribute("account", account);
         model.addAttribute("currentPage", "profile");
+        model.addAttribute("profileEditMode", false);
         model.addAttribute("updated", false);
+        return "user-dashboard";
+    }
+
+    private String renderCitizenProfileEditorWithErrors(
+            UserDetails userDetails,
+            AccountProfileForm profileForm,
+            BindingResult bindingResult,
+            Model model) {
+        renderCitizenPage("home", userDetails, model, false, null);
+        model.addAttribute("profileForm", profileForm);
+        model.addAttribute(BindingResult.MODEL_KEY_PREFIX + "profileForm", bindingResult);
+        model.addAttribute("profileEditMode", true);
         return "user-dashboard";
     }
 }

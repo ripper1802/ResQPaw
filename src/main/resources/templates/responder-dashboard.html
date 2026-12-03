@@ -9,27 +9,134 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&amp;family=Manrope:wght@500;600;700;800&amp;display=swap" rel="stylesheet">
     <link rel="stylesheet" th:href="@{/css/styles.css}">
+    <link rel="stylesheet" th:href="@{/css/citizen-dashboard-transitions.css}">
+    <script>
+        const responderDashboardNavigationPending = sessionStorage.getItem("responder-dashboard-navigation") === "true";
+        sessionStorage.removeItem("responder-dashboard-navigation");
+        document.documentElement.classList.add("responder-dashboard-tabs");
+        if (!responderDashboardNavigationPending && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            document.documentElement.classList.add("citizen-dashboard-entry");
+        }
+    </script>
 </head>
-<body class="dashboard-page">
+<body class="dashboard-page citizen-dashboard-page responder-dashboard-page"
+      th:classappend="${profileEditMode} ? 'responder-profile-edit-mode'">
 <div th:replace="~{fragments/theme-toggle :: themeToggle}"></div>
 <header class="site-header">
     <a class="brand" th:href="@{/}" aria-label="ResQPaw home"><img class="brand-mark" th:src="@{/images/resqpaw-logo.png}" alt="ResQPaw logo" /><span>resq<span class="brand-accent">paw</span></span></a>
     <a class="dashboard-home-link button button-small button-outline" th:href="@{/}">Home</a>
-    <div class="header-actions"><div th:replace="~{fragments/account-profile :: accountProfile}"></div><span class="role-badge role-badge-admin">FIELD RESPONDER</span><form th:action="@{/logout}" method="post"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"><button class="button button-small button-outline" type="submit">Sign out</button></form></div>
+    <div class="header-actions"><span class="role-badge role-badge-admin">FIELD RESPONDER</span><form th:action="@{/logout}" method="post"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"><button class="button button-small button-outline" type="submit">Sign out</button></form></div>
 </header>
-<main class="dashboard-wrap">
+<main class="dashboard-wrap citizen-dashboard-layout">
+    <aside class="partner-sidebar citizen-sidebar responder-sidebar" aria-label="Responder workspace">
+        <section class="partner-sidebar-profile citizen-sidebar-profile" aria-label="Responder account profile"
+                 th:unless="${profileEditMode}">
+            <img class="account-avatar" th:src="@{/account/profile-picture/{id}(id=${currentAccount.id})}"
+                 th:alt="|${currentAccount.name}'s profile picture|">
+            <div class="partner-sidebar-profile-copy">
+                <strong th:text="${currentAccount.name}">Field responder</strong>
+                <span th:text="${currentAccount.email}">responder@example.com</span>
+            </div>
+            <a class="partner-profile-edit" th:href="@{/responder/dashboard(editProfile=true)}">
+                <span aria-hidden="true">⚙</span><strong>Edit profile</strong>
+            </a>
+        </section>
+        <nav class="partner-page-nav citizen-page-nav citizen-workspace-nav responder-workspace-nav" aria-label="Responder dashboard pages">
+            <p class="partner-page-nav-title">Responder workspace</p>
+            <a class="active" th:href="@{/responder/dashboard} + '#responder-view-overview'"
+               th:attr="data-responder-view=${profileEditMode ? null : 'overview'}" aria-current="page"><span aria-hidden="true">🏠</span><strong>Overview</strong></a>
+            <a th:href="@{/responder/dashboard} + '#responder-view-requests'"
+               th:attr="data-responder-view=${profileEditMode ? null : 'requests'}"><span aria-hidden="true">📨</span><strong>Deployment requests</strong></a>
+            <a th:href="@{/responder/dashboard} + '#responder-view-active'"
+               th:attr="data-responder-view=${profileEditMode ? null : 'active'}"><span aria-hidden="true">🚑</span><strong>Accepted missions</strong></a>
+            <a th:href="@{/responder/dashboard} + '#responder-view-history'"
+               th:attr="data-responder-view=${profileEditMode ? null : 'history'}"><span aria-hidden="true">📋</span><strong>Mission history</strong></a>
+        </nav>
+    </aside>
+    <div class="citizen-dashboard-content">
+    <div class="notice notice-success" role="status" th:if="${successMessage}" th:text="${successMessage}"></div>
+    <div class="notice notice-error" role="alert" th:if="${errorMessage}" th:text="${errorMessage}"></div>
+    <section class="dashboard-panel partner-profile-editor responder-profile-editor" th:if="${profileEditMode}">
+        <div class="panel-heading">
+            <div><p class="eyebrow">Responder workspace</p><h2>Edit profile</h2></div>
+            <a class="button button-small button-outline" th:href="@{/responder/dashboard}">Cancel</a>
+        </div>
+        <div class="partner-profile-editor-grid">
+            <div class="partner-profile-photo">
+                <button class="partner-profile-picture-view" type="button"
+                        aria-haspopup="dialog" aria-controls="responder-profile-picture-dialog"
+                        onclick="document.body.classList.add('citizen-photo-open'); document.getElementById('responder-profile-picture-dialog').showModal()">
+                    <img class="profile-picture-preview"
+                         th:src="@{/account/profile-picture/{id}(id=${currentAccount.id})}"
+                         th:alt="|${currentAccount.name}'s profile picture|">
+                    <span>View profile photo</span>
+                </button>
+                <dialog class="partner-profile-picture-dialog" id="responder-profile-picture-dialog"
+                        aria-label="Profile photo"
+                        onclose="document.body.classList.remove('citizen-photo-open')">
+                    <form method="dialog" class="partner-profile-dialog-actions">
+                        <button class="button button-small button-outline" type="submit" autofocus>← Back to edit profile</button>
+                    </form>
+                    <img class="partner-profile-picture-expanded"
+                         th:src="@{/account/profile-picture/{id}(id=${currentAccount.id})}"
+                         th:alt="|Full-size profile picture for ${currentAccount.name}|">
+                </dialog>
+                <form class="profile-picture-upload-form"
+                      th:action="@{/account/profile-picture}" method="post" enctype="multipart/form-data">
+                    <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                    <input type="hidden" name="returnToResponderDashboard" value="true">
+                    <input class="visually-hidden" id="responder-profile-picture-upload" type="file" name="picture"
+                           accept="image/png,image/jpeg" required aria-label="Choose profile picture"
+                           onchange="this.form.submit()">
+                    <label class="button button-small button-outline" for="responder-profile-picture-upload">Change photo</label>
+                </form>
+            </div>
+            <form class="registration-form citizen-profile-form"
+                  th:action="@{/responder/profile}" th:object="${profileForm}" method="post">
+                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                <input type="hidden" name="returnToResponderDashboard" value="true">
+                <div class="form-field">
+                    <label for="name">Your name</label>
+                    <input id="name" type="text" th:field="*{name}" required maxlength="80"
+                           autocomplete="name" th:classappend="${#fields.hasErrors('name')} ? 'input-error'">
+                    <p class="field-error" th:if="${#fields.hasErrors('name')}" th:errors="*{name}"></p>
+                </div>
+                <div class="form-field">
+                    <label for="email">Email address</label>
+                    <input id="email" type="email" th:field="*{email}" required maxlength="254"
+                           autocomplete="email" th:classappend="${#fields.hasErrors('email')} ? 'input-error'">
+                    <p class="field-error" th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></p>
+                </div>
+                <div class="form-field">
+                    <label for="currentPassword">Current password</label>
+                    <input id="currentPassword" type="password" th:field="*{currentPassword}" required
+                           autocomplete="current-password" th:classappend="${#fields.hasErrors('currentPassword')} ? 'input-error'">
+                    <p class="field-error" th:if="${#fields.hasErrors('currentPassword')}" th:errors="*{currentPassword}"></p>
+                </div>
+                <div class="form-field">
+                    <label for="newPassword">New password <span class="optional-label">(optional)</span></label>
+                    <input id="newPassword" type="password" th:field="*{newPassword}" minlength="8" maxlength="72"
+                           autocomplete="new-password" placeholder="Leave blank to keep your current password"
+                           th:classappend="${#fields.hasErrors('newPassword')} ? 'input-error'">
+                    <p class="field-error" th:if="${#fields.hasErrors('newPassword')}" th:errors="*{newPassword}"></p>
+                </div>
+                <button class="button button-primary form-submit" type="submit">Save profile <span aria-hidden="true">→</span></button>
+            </form>
+        </div>
+    </section>
+    <section class="responder-dashboard-view active" id="responder-view-overview" data-responder-view-panel="overview" aria-hidden="false">
     <section class="dashboard-heading">
         <p class="eyebrow">Animal control field unit</p>
         <h1>Rescue <span>dispatches</span></h1>
         <p>Stay ready for partner deployments, accept a mission, and keep field and shelter handover updates current.</p>
     </section>
-    <div class="notice notice-success" role="status" th:if="${successMessage}" th:text="${successMessage}"></div>
-    <div class="notice notice-error" role="alert" th:if="${errorMessage}" th:text="${errorMessage}"></div>
     <section class="stat-grid responder-stat-grid" aria-label="Responder overview">
         <article class="stat-card"><span>Your queue position</span><strong th:text="${queuePosition > 0 ? queuePosition : '—'}">—</strong></article>
         <article class="stat-card"><span>Active missions</span><strong th:text="${#lists.size(deployments.?[status.name() == 'ACCEPTED'])}">0</strong></article>
         <article class="stat-card"><span>Awaiting your response</span><strong th:text="${#lists.size(deployments.?[status.name() == 'AWAITING_RESPONSE'])}">0</strong></article>
     </section>
+    </section>
+    <section class="responder-dashboard-view" id="responder-view-requests" data-responder-view-panel="requests" aria-hidden="true">
     <section class="dashboard-panel">
         <div class="panel-heading"><div><p class="eyebrow">Partner dispatches</p><h2>Deployment requests</h2></div></div>
         <div class="mission-grid">
@@ -44,12 +151,14 @@
                 <a class="table-link" target="_blank" rel="noopener" th:href="|https://www.google.com/maps/search/?api=1&query=${deployment.incident.latitude},${deployment.incident.longitude}|">Open incident location in Google Maps</a>
                 <div class="mission-actions">
                     <form th:action="@{/responder/deployments/{id}/accept(id=${deployment.id})}" method="post"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"><button class="button button-small button-primary" type="submit">Accept deployment</button></form>
-                    <form class="mission-decline-form" th:action="@{/responder/deployments/{id}/decline(id=${deployment.id})}" method="post"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"><input name="note" maxlength="500" placeholder="Optional reason for declining" aria-label="Reason for declining"><button class="button button-small button-outline" type="submit">Decline</button></form>
+                    <form class="mission-decline-form" th:action="@{/responder/deployments/{id}/decline(id=${deployment.id})}" method="post" onsubmit="return confirm('Are you sure you want to decline this deployment?');"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"><input name="note" required pattern=".*\S.*" maxlength="500" title="Enter a reason for declining." placeholder="Required reason for declining" aria-label="Required reason for declining"><button class="button button-small button-outline" type="submit">Decline</button></form>
                 </div>
             </article>
             <p class="application-empty" th:if="${#lists.isEmpty(deployments.?[status.name() == 'AWAITING_RESPONSE'])}">No deployment requests. You will be notified here when a partner organization assigns you an incident.</p>
         </div>
     </section>
+    </section>
+    <section class="responder-dashboard-view" id="responder-view-active" data-responder-view-panel="active" aria-hidden="true">
     <section class="dashboard-panel">
         <div class="panel-heading"><div><p class="eyebrow">Field operations</p><h2>Accepted missions</h2></div></div>
         <div class="mission-grid">
@@ -142,17 +251,23 @@
             <p class="application-empty" th:if="${#lists.isEmpty(deployments.?[status.name() == 'ACCEPTED'])}">Missions you accept will appear here with reporter contact, location, and field update actions.</p>
         </div>
     </section>
+    </section>
+    <section class="responder-dashboard-view" id="responder-view-history" data-responder-view-panel="history" aria-hidden="true">
     <section class="dashboard-panel">
         <div class="panel-heading"><div><p class="eyebrow">Completed and declined work</p><h2>Mission history</h2></div></div>
         <div class="table-wrap">
             <table class="account-table">
-                <thead><tr><th>Incident</th><th>Reported</th><th>Location</th><th>Outcome</th><th>Handover</th></tr></thead>
+                <thead><tr><th>Incident</th><th>Reported</th><th>Location</th><th>Outcome</th><th>Reason for declining</th><th>Handover</th></tr></thead>
                 <tbody>
                 <tr th:each="deployment : ${deployments}" th:if="${deployment.status.name() == 'COMPLETED' or deployment.status.name() == 'DECLINED'}">
                     <td th:text="|#${deployment.incident.id} · ${deployment.incident.description}|">Incident</td>
                     <td th:text="${#temporals.format(deployment.createdAt, 'yyyy-MM-dd HH:mm')}">Date</td>
                     <td><a class="table-link" target="_blank" rel="noopener" th:href="|https://maps.google.com/?q=${deployment.incident.latitude},${deployment.incident.longitude}|">Open map</a></td>
-                    <td><span class="role-badge" th:text="${deployment.status}">COMPLETED</span><span th:if="${deployment.responseNote != null}" th:text="${deployment.responseNote}">Decline note</span></td>
+                    <td><span class="role-badge" th:text="${deployment.status}">COMPLETED</span></td>
+                    <td class="decline-reason-cell">
+                        <span th:if="${deployment.status.name() == 'DECLINED'}" th:text="${deployment.responseNote}">Decline reason</span>
+                        <span th:if="${deployment.status.name() != 'DECLINED'}">—</span>
+                    </td>
                     <td>
                         <span th:if="${deployment.status.name() == 'COMPLETED'}" th:text="|${deployment.shelterDestination} · ${#temporals.format(deployment.handedOverAt, 'yyyy-MM-dd HH:mm')}|">Shelter handover</span>
                         <details class="mission-report-history" th:if="${!#lists.isEmpty(deployment.missionReports)}">
@@ -176,11 +291,71 @@
                         </div>
                     </td>
                 </tr>
-                <tr th:if="${#lists.isEmpty(deployments.?[status.name() == 'COMPLETED' or status.name() == 'DECLINED'])}"><td colspan="5">Completed and declined missions will appear here.</td></tr>
+                <tr th:if="${#lists.isEmpty(deployments.?[status.name() == 'COMPLETED' or status.name() == 'DECLINED'])}"><td colspan="6">Completed and declined missions will appear here.</td></tr>
                 </tbody>
             </table>
         </div>
     </section>
+    </section>
+</div>
 </main>
+<script>
+const responderWorkspaceNav = document.querySelector(".responder-workspace-nav");
+if (responderWorkspaceNav) {
+    const responderNavLinks = [...responderWorkspaceNav.querySelectorAll("a[data-responder-view]")];
+    const responderViews = [...document.querySelectorAll("[data-responder-view-panel]")];
+
+    function activateResponderView(viewName, scrollToView = false) {
+        const activeLink = responderNavLinks.find(link => link.dataset.responderView === viewName);
+        const activeView = responderViews.find(view => view.dataset.responderViewPanel === viewName);
+        if (!activeLink || !activeView) return;
+
+        responderNavLinks.forEach(link => {
+            const isActive = link === activeLink;
+            link.classList.toggle("active", isActive);
+            if (isActive) link.setAttribute("aria-current", "page");
+            else link.removeAttribute("aria-current");
+        });
+        responderViews.forEach(view => {
+            const isActive = view === activeView;
+            view.classList.toggle("active", isActive);
+            view.setAttribute("aria-hidden", String(!isActive));
+        });
+
+        if (scrollToView) {
+            activeView.scrollIntoView({
+                behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+                block: "start"
+            });
+        }
+    }
+
+    responderWorkspaceNav.addEventListener("click", event => {
+        const link = event.target instanceof Element ? event.target.closest("a[data-responder-view]") : null;
+        if (!link || !responderWorkspaceNav.contains(link)) return;
+
+        event.preventDefault();
+        if (window.location.hash !== link.hash) window.history.pushState(null, "", link.hash);
+        activateResponderView(link.dataset.responderView, true);
+    });
+
+    window.addEventListener("popstate", () => {
+        const activeLink = responderNavLinks.find(link => link.hash === window.location.hash);
+        activateResponderView(activeLink?.dataset.responderView || "overview");
+    });
+
+    const initialLink = responderNavLinks.find(link => link.hash === window.location.hash);
+    activateResponderView(initialLink?.dataset.responderView || "overview");
+}
+
+document.querySelector(".responder-sidebar")?.addEventListener("click", event => {
+    const link = event.target instanceof Element ? event.target.closest("a") : null;
+    if (!link || link.hasAttribute("data-responder-view") || event.defaultPrevented
+        || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+        return;
+    }
+    sessionStorage.setItem("responder-dashboard-navigation", "true");
+});
+</script>
 </body>
 </html>

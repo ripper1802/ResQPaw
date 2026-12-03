@@ -18,7 +18,7 @@ Public registration creates a Citizen / Community Resident account (`USER`). Sta
 
 - **Citizen / Community Resident** — submit GPS-tagged stray, abuse, injury, and bite reports with urgency and optional photo/video evidence; track incident and adoption histories; manage lost/found listings; save pet preferences; submit screened adoption/foster applications and propose meet-and-greet times; and join community discussions.
 - **Animal Control Field Unit / Responder** — receive partner deployments from a persistent FIFO queue with a partner-assigned shelter or clinic destination, accept or decline assigned missions, view reporter and interactive map details, record field triage, and log handover details.
-- **Shelter Administrator / Municipal Veterinary Personnel** — record intakes and medical histories, manage quarantine and adoption availability, track capacity and length of stay, and review placement requests.
+- **Shelter Administrator / Municipal Veterinary Personnel** — record identified intakes with microchip IDs and photos; document custody notes, local-policy hold dates, quarantine, medical and daily-care history, location, and responsible staff; track capacity and outcomes; and process placements with a signed agreement reference.
 - **Partner Animal Welfare Organization** — receive incident reports, deploy the next available responder in queue, monitor deployment decisions, schedule joint programs, outreach, and adoption drives; manage partner-verified foster homes and cleared-animal placements; onboard volunteers; publish announcements; and share resource offers and needs across agencies.
 - **System Administrator** (`SUPERADMIN`) — assign roles, review the role-change audit trail, and monitor incident, response-time, adoption, and shelter-capacity metrics.
 
@@ -39,7 +39,7 @@ Sign in at `/login`; each account is redirected to its role-specific dashboard. 
 
 Authenticated sessions expire after 30 minutes without activity. Any request to the application refreshes the inactivity timer; after expiration, users must sign in again.
 
-The shelter capacity defaults to 100 animals in care and can be changed with `resqpaw.shelter.capacity`. Incident photos and videos and lost/found pet photos are limited to 5 MB and stored with their reports. Lost/found listings show the contact email explicitly entered by the poster. Browser GPS features require location permission and a secure context such as localhost or HTTPS.
+The shelter capacity defaults to 100 animals in care and can be changed with `resqpaw.shelter.capacity`. Shelter dashboards only allow changes to animals assigned to that shelter; unassigned legacy records remain visible as read-only. Staff enter legal-hold dates according to their local requirements; the application does not assume a statutory hold period. Shelter intake photos, incident photos/videos, and lost/found pet photos are limited to 5 MB each and stored with their records. Lost/found listings show the contact email explicitly entered by the poster. Browser GPS features require location permission and a secure context such as localhost or HTTPS.
 
 The citizen incident-location picker uses OpenStreetMap tiles and place search, with no API key required. Users can search for a place, choose a point on the map, or use their device's current location; a link opens the selected point in Google Maps. The browser sends search queries or coordinates to OpenStreetMap's public geocoding service. Its public service has usage limits, so for high-traffic production deployments use a provider or hosted geocoder appropriate to your expected traffic.
 
@@ -52,7 +52,7 @@ The citizen incident-location picker uses OpenStreetMap tiles and place search, 
 - GPS-tagged incident reports with urgency and optional photo/video evidence, dispatch status history, lost/found pet listings with search and reunion updates, and categorized community discussions with replies.
 - Persistent FIFO responder queue rotation, partner-controlled incident assignment and shelter/clinic destination, responder acceptance/decline tracking, field triage photos and notes, and timestamped handover records.
 - Preference-ranked pet recommendations, compatibility filtering, adoption/foster screening forms, meet-and-greet proposals and scheduling, and application-stage history.
-- Shelter intake and medical tracking, partner foster, volunteer, outreach, and aid-pooling workflows, capacity reporting, and administrator role-audit history. Foster verification is partner-managed and does not represent ResQPaw accreditation.
+- Shelter intake identifiers and photos, quarantine/legal-hold checks, attributed medical and daily-care logs, per-shelter inventory, placement agreement references, outcome tracking, partner foster, volunteer, outreach, and aid-pooling workflows, capacity reporting, and administrator role-audit history. Foster verification is partner-managed and does not represent ResQPaw accreditation.
 - Spring Security CSRF protection for form submissions.
 
 The featured pet profiles and photos are illustrative starter content. Photos are loaded from Unsplash and require an internet connection.

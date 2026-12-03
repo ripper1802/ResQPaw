@@ -109,6 +109,68 @@ class AccountSecurityIntegrationTest {
     }
 
     @Test
+    void citizenProfileCanBeEditedFromTheDashboard() throws Exception {
+        mockMvc.perform(post("/user/profile")
+                        .with(user("user@example.com").roles("USER"))
+                        .with(csrf())
+                        .param("name", "Dashboard User")
+                        .param("email", "user@example.com")
+                        .param("currentPassword", "a-strong-user-password")
+                        .param("returnToUserDashboard", "true"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/user/dashboard?editProfile=true"))
+                .andExpect(flash().attribute("successMessage", "Your profile was updated."));
+
+        assertThat(accountRepository.findByEmail("user@example.com").orElseThrow().getName())
+                .isEqualTo("Dashboard User");
+    }
+
+    @Test
+    void superadminCanEditTheirProfileFromTheDashboard() throws Exception {
+        mockMvc.perform(get("/admin/dashboard")
+                        .param("editProfile", "true")
+                        .with(user("admin@example.com").roles("SUPERADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(view().name("admin-dashboard"))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("admin-profile-editor")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(
+                        "name=\"returnToAdminDashboard\" value=\"true\"")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Change photo")));
+
+        mockMvc.perform(post("/admin/profile")
+                        .with(user("admin@example.com").roles("SUPERADMIN"))
+                        .with(csrf())
+                        .param("name", "Updated Administrator")
+                        .param("email", "admin@example.com")
+                        .param("currentPassword", "a-strong-admin-password")
+                        .param("returnToAdminDashboard", "true"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin/dashboard?editProfile=true"))
+                .andExpect(flash().attribute("successMessage", "Your profile was updated."));
+
+        assertThat(accountRepository.findByEmail("admin@example.com").orElseThrow().getName())
+                .isEqualTo("Updated Administrator");
+    }
+
+    @Test
+    void invalidCitizenProfileUpdateKeepsTheDashboardEditorOpen() throws Exception {
+        mockMvc.perform(post("/user/profile")
+                        .with(user("user@example.com").roles("USER"))
+                        .with(csrf())
+                        .param("name", "Dashboard User")
+                        .param("email", "user@example.com")
+                        .param("currentPassword", "incorrect-password")
+                        .param("returnToUserDashboard", "true"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("user-dashboard"))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("partner-profile-editor")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(
+                        "Your current password is incorrect.")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.containsString("citizen-sidebar-profile"))));
+    }
+
+    @Test
     void accountCanUploadItsOwnPictureAndAdministratorsCanViewAccountPictures() throws Exception {
         Account userAccount = accountRepository.findByEmail("user@example.com").orElseThrow();
         Account adminAccount = accountRepository.findByEmail("admin@example.com").orElseThrow();
@@ -144,6 +206,14 @@ class AccountSecurityIntegrationTest {
                 .andExpect(content().contentType("image/png"))
                 .andExpect(content().bytes(savedPicture.getImageData()));
 
+        mockMvc.perform(multipart("/user/profile-picture")
+                        .file(new MockMultipartFile("picture", "dashboard-avatar.png", "image/png", createPng()))
+                        .param("returnToUserDashboard", "true")
+                        .with(user("user@example.com").roles("USER"))
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/user/dashboard?editProfile=true"));
+
         mockMvc.perform(get("/account/profile-picture/{id}", userAccount.getId())
                         .with(user("admin@example.com").roles("SUPERADMIN")))
                 .andExpect(status().isOk())
@@ -152,6 +222,15 @@ class AccountSecurityIntegrationTest {
         mockMvc.perform(get("/account/profile-picture/{id}", adminAccount.getId())
                         .with(user("user@example.com").roles("USER")))
                 .andExpect(status().isForbidden());
+
+        mockMvc.perform(multipart("/account/profile-picture")
+                        .file(new MockMultipartFile("picture", "admin-avatar.png", "image/png", createPng()))
+                        .param("returnToAdminDashboard", "true")
+                        .with(user("admin@example.com").roles("SUPERADMIN"))
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin/dashboard?editProfile=true"));
+        assertThat(profilePictureRepository.findById(adminAccount.getId())).isPresent();
     }
 
     @Test

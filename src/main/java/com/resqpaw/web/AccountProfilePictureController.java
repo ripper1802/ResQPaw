@@ -49,18 +49,34 @@ public class AccountProfilePictureController {
     public String updateProfilePicture(
             @RequestParam(required = false) MultipartFile picture,
             @RequestParam(defaultValue = "false") boolean returnToProfile,
+            @RequestParam(defaultValue = "false") boolean returnToPartnerDashboard,
+            @RequestParam(defaultValue = "false") boolean returnToShelterDashboard,
+            @RequestParam(defaultValue = "false") boolean returnToResponderDashboard,
+            @RequestParam(defaultValue = "false") boolean returnToAdminDashboard,
             @AuthenticationPrincipal UserDetails userDetails,
             RedirectAttributes redirectAttributes) {
-        String redirectPath = returnToProfile ? "redirect:/account/profile" : "redirect:/dashboard";
+        String redirectPath = returnToAdminDashboard
+                ? "redirect:/admin/dashboard?editProfile=true"
+                : returnToShelterDashboard
+                ? "redirect:/shelter/dashboard?editProfile=true"
+                : returnToResponderDashboard
+                ? "redirect:/responder/dashboard?editProfile=true"
+                : returnToPartnerDashboard
+                ? "redirect:/partner/dashboard?editProfile=true"
+                : returnToProfile ? "redirect:/account/profile" : "redirect:/dashboard";
         return saveProfilePicture(picture, userDetails, redirectAttributes, redirectPath);
     }
 
     @PostMapping("/user/profile-picture")
     public String updateUserProfilePicture(
             @RequestParam(required = false) MultipartFile picture,
+            @RequestParam(defaultValue = "false") boolean returnToUserDashboard,
             @AuthenticationPrincipal UserDetails userDetails,
             RedirectAttributes redirectAttributes) {
-        return saveProfilePicture(picture, userDetails, redirectAttributes, "redirect:/user/profile");
+        String redirectPath = returnToUserDashboard
+                ? "redirect:/user/dashboard?editProfile=true"
+                : "redirect:/user/profile";
+        return saveProfilePicture(picture, userDetails, redirectAttributes, redirectPath);
     }
 
     private String saveProfilePicture(

@@ -9,23 +9,129 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&amp;family=Manrope:wght@500;600;700;800&amp;display=swap" rel="stylesheet">
     <link rel="stylesheet" th:href="@{/css/styles.css}">
+    <link rel="stylesheet" th:href="@{/css/citizen-dashboard-transitions.css}">
+    <script>
+        const shelterDashboardNavigationPending = sessionStorage.getItem("shelter-dashboard-navigation") === "true";
+        sessionStorage.removeItem("shelter-dashboard-navigation");
+        document.documentElement.classList.add("shelter-dashboard-tabs");
+        if (!shelterDashboardNavigationPending && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            document.documentElement.classList.add("citizen-dashboard-entry");
+        }
+    </script>
 </head>
-<body class="dashboard-page">
+<body class="dashboard-page citizen-dashboard-page shelter-dashboard-page"
+      th:classappend="${profileEditMode} ? 'shelter-profile-edit-mode'">
 <div th:replace="~{fragments/theme-toggle :: themeToggle}"></div>
 <header class="site-header">
     <a class="brand" th:href="@{/}" aria-label="ResQPaw home"><img class="brand-mark" th:src="@{/images/resqpaw-logo.png}" alt="ResQPaw logo" /><span>resq<span class="brand-accent">paw</span></span></a>
     <a class="dashboard-home-link button button-small button-outline" th:href="@{/}">Home</a>
-    <div class="header-actions"><div th:replace="~{fragments/account-profile :: accountProfile}"></div><span class="role-badge role-badge-admin">SHELTER ADMIN</span><form th:action="@{/logout}" method="post"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"><button class="button button-small button-outline" type="submit">Sign out</button></form></div>
+    <div class="header-actions"><span class="role-badge role-badge-admin">SHELTER ADMIN</span><form th:action="@{/logout}" method="post"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"><button class="button button-small button-outline" type="submit">Sign out</button></form></div>
 </header>
-<main class="dashboard-wrap">
-    <section class="dashboard-heading">
-        <p class="eyebrow">Municipal veterinary services</p>
-        <h1>Shelter <span>operations</span></h1>
-        <p>Record intakes, maintain medical and quarantine records, monitor capacity, and process adoption requests.</p>
-    </section>
+<main class="dashboard-wrap citizen-dashboard-layout">
+    <aside class="partner-sidebar citizen-sidebar" aria-label="Shelter workspace">
+        <section class="partner-sidebar-profile citizen-sidebar-profile" aria-label="Shelter account profile"
+                 th:unless="${profileEditMode}">
+            <img class="account-avatar" th:src="@{/account/profile-picture/{id}(id=${currentAccount.id})}"
+                 th:alt="|${currentAccount.name}'s profile picture|">
+            <div class="partner-sidebar-profile-copy">
+                <strong th:text="${currentAccount.name}">Shelter administrator</strong>
+                <span th:text="${currentAccount.email}">shelter@example.com</span>
+            </div>
+            <a class="partner-profile-edit" th:href="@{/shelter/dashboard(editProfile=true)}">
+                <span aria-hidden="true">⚙</span><strong>Edit profile</strong>
+            </a>
+        </section>
+        <nav class="partner-page-nav citizen-page-nav citizen-workspace-nav shelter-workspace-nav" aria-label="Shelter operations">
+            <p class="partner-page-nav-title">Shelter workspace</p>
+            <a class="active" th:href="@{/shelter/dashboard} + '#shelter-view-overview'"
+               th:attr="data-shelter-view=${profileEditMode ? null : 'overview'}" aria-current="page"><span aria-hidden="true">🏠</span><strong>Overview</strong></a>
+            <a th:href="@{/shelter/dashboard} + '#shelter-view-inventory'"
+               th:attr="data-shelter-view=${profileEditMode ? null : 'inventory'}"><span aria-hidden="true">🐾</span><strong>Shelter inventory</strong></a>
+            <a th:if="${!#lists.isEmpty(unassignedAnimals)}"
+               th:href="@{/shelter/dashboard} + '#shelter-view-legacy'"
+               th:attr="data-shelter-view=${profileEditMode ? null : 'legacy'}"><span aria-hidden="true">📋</span><strong>Legacy records</strong></a>
+            <a th:href="@{/shelter/dashboard} + '#shelter-view-applications'"
+               th:attr="data-shelter-view=${profileEditMode ? null : 'applications'}"><span aria-hidden="true">🤝</span><strong>Applications</strong></a>
+        </nav>
+    </aside>
+    <div class="citizen-dashboard-content">
     <div class="notice notice-success" role="status" th:if="${successMessage}" th:text="${successMessage}"></div>
     <div class="notice notice-error" role="alert" th:if="${errorMessage}" th:text="${errorMessage}"></div>
-    <section class="stat-grid shelter-stat-grid" aria-label="Shelter capacity">
+    <section class="dashboard-panel partner-profile-editor shelter-profile-editor" th:if="${profileEditMode}">
+        <div class="panel-heading">
+            <div><p class="eyebrow">Shelter workspace</p><h2>Edit profile</h2></div>
+            <a class="button button-small button-outline" th:href="@{/shelter/dashboard}">Cancel</a>
+        </div>
+        <div class="partner-profile-editor-grid">
+            <div class="partner-profile-photo">
+                <button class="partner-profile-picture-view" type="button"
+                        aria-haspopup="dialog" aria-controls="shelter-profile-picture-dialog"
+                        onclick="document.body.classList.add('citizen-photo-open'); document.getElementById('shelter-profile-picture-dialog').showModal()">
+                    <img class="profile-picture-preview"
+                         th:src="@{/account/profile-picture/{id}(id=${currentAccount.id})}"
+                         th:alt="|${currentAccount.name}'s profile picture|">
+                    <span>View profile photo</span>
+                </button>
+                <dialog class="partner-profile-picture-dialog" id="shelter-profile-picture-dialog"
+                        aria-label="Profile photo"
+                        onclose="document.body.classList.remove('citizen-photo-open')">
+                    <form method="dialog" class="partner-profile-dialog-actions">
+                        <button class="button button-small button-outline" type="submit" autofocus>← Back to edit profile</button>
+                    </form>
+                    <img class="partner-profile-picture-expanded"
+                         th:src="@{/account/profile-picture/{id}(id=${currentAccount.id})}"
+                         th:alt="|Full-size profile picture for ${currentAccount.name}|">
+                </dialog>
+                <form class="profile-picture-upload-form"
+                      th:action="@{/account/profile-picture}" method="post" enctype="multipart/form-data">
+                    <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                    <input type="hidden" name="returnToShelterDashboard" value="true">
+                    <input class="visually-hidden" id="shelter-profile-picture-upload" type="file" name="picture"
+                           accept="image/png,image/jpeg" required aria-label="Choose profile picture"
+                           onchange="this.form.submit()">
+                    <label class="button button-small button-outline" for="shelter-profile-picture-upload">Change photo</label>
+                </form>
+            </div>
+            <form class="registration-form citizen-profile-form"
+                  th:action="@{/shelter/profile}" th:object="${profileForm}" method="post">
+                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                <input type="hidden" name="returnToShelterDashboard" value="true">
+                <div class="form-field">
+                    <label for="name">Your name</label>
+                    <input id="name" type="text" th:field="*{name}" required maxlength="80"
+                           autocomplete="name" th:classappend="${#fields.hasErrors('name')} ? 'input-error'">
+                    <p class="field-error" th:if="${#fields.hasErrors('name')}" th:errors="*{name}"></p>
+                </div>
+                <div class="form-field">
+                    <label for="email">Email address</label>
+                    <input id="email" type="email" th:field="*{email}" required maxlength="254"
+                           autocomplete="email" th:classappend="${#fields.hasErrors('email')} ? 'input-error'">
+                    <p class="field-error" th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></p>
+                </div>
+                <div class="form-field">
+                    <label for="currentPassword">Current password</label>
+                    <input id="currentPassword" type="password" th:field="*{currentPassword}" required
+                           autocomplete="current-password" th:classappend="${#fields.hasErrors('currentPassword')} ? 'input-error'">
+                    <p class="field-error" th:if="${#fields.hasErrors('currentPassword')}" th:errors="*{currentPassword}"></p>
+                </div>
+                <div class="form-field">
+                    <label for="newPassword">New password <span class="optional-label">(optional)</span></label>
+                    <input id="newPassword" type="password" th:field="*{newPassword}" minlength="8" maxlength="72"
+                           autocomplete="new-password" placeholder="Leave blank to keep your current password"
+                           th:classappend="${#fields.hasErrors('newPassword')} ? 'input-error'">
+                    <p class="field-error" th:if="${#fields.hasErrors('newPassword')}" th:errors="*{newPassword}"></p>
+                </div>
+                <button class="button button-primary form-submit" type="submit">Save profile <span aria-hidden="true">→</span></button>
+            </form>
+        </div>
+    </section>
+    <section class="shelter-dashboard-view active" id="shelter-view-overview" data-shelter-view-panel="overview" aria-hidden="false">
+    <section id="shelter-overview" class="dashboard-heading">
+        <p class="eyebrow">Municipal veterinary services</p>
+        <h1>Shelter <span>operations</span></h1>
+        <p>Maintain shelter records, monitor capacity, and process adoption requests.</p>
+    </section>
+    <section class="stat-grid shelter-stat-grid" aria-label="Shelter operations overview">
         <article class="stat-card capacity-stat">
             <div class="capacity-stat-heading"><span>Current occupancy</span><strong th:text="|${occupancy} / ${capacity}|">0 / 100</strong></div>
             <progress class="capacity-progress" th:attr="max=${capacity > 0 ? capacity : 1},aria-label=|Shelter occupancy: ${occupancy} of ${capacity}|" th:value="${occupancy}">0</progress>
@@ -40,48 +146,56 @@
             </form>
         </article>
         <article class="stat-card"><span>Placement applications received</span><strong th:text="${#lists.size(applications)}">0</strong></article>
+        <article class="stat-card"><span>Available for placement</span><strong th:text="${availableCount}">0</strong></article>
+        <article class="stat-card"><span>In quarantine</span><strong th:text="${quarantineCount}">0</strong></article>
+        <article class="stat-card"><span>On legal hold</span><strong th:text="${legalHoldCount}">0</strong></article>
+        <article class="stat-card"><span>Average stay for animals in care</span><strong th:text="|${averageLengthOfStay} days|">0 days</strong></article>
+        <article class="stat-card"><span>Outcomes: adopted · fostered · reclaimed · transferred · released</span><strong th:text="|${adoptedCount} · ${fosteredCount} · ${reclaimedCount} · ${transferredCount} · ${releasedCount}|">0 · 0 · 0 · 0 · 0</strong></article>
     </section>
-    <section class="dashboard-panel">
-        <div class="panel-heading"><div><p class="eyebrow">Facility inventory</p><h2>Record shelter intake</h2></div></div>
-        <form class="workflow-form intake-form" th:action="@{/shelter/intake}" method="post">
-            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
-            <div class="form-field"><label for="animal-name">Animal name / intake ID</label><input id="animal-name" name="name" required maxlength="80"></div>
-            <div class="form-field"><label for="species">Species</label><input id="species" name="species" required maxlength="50" placeholder="Dog, cat, etc."></div>
-            <div class="form-field"><label for="breed">Breed <span class="optional-label">(optional)</span></label><input id="breed" name="breed" maxlength="80"></div>
-            <div class="form-field"><label for="age-group">Age group <span class="optional-label">(optional)</span></label><select id="age-group" name="ageGroup"><option value="">Not recorded</option><option value="PUPPY_KITTEN">Puppy / kitten</option><option value="YOUNG">Young</option><option value="ADULT">Adult</option><option value="SENIOR">Senior</option></select></div>
-            <div class="form-field"><label for="animal-size">Size <span class="optional-label">(optional)</span></label><select id="animal-size" name="size"><option value="">Not recorded</option><option value="SMALL">Small</option><option value="MEDIUM">Medium</option><option value="LARGE">Large</option></select></div>
-            <div class="form-field"><label for="intake-source">Transported from / source</label><input id="intake-source" name="source" required maxlength="254"></div>
-            <div class="form-field"><label for="intake-date">Intake date</label><input id="intake-date" name="intakeDate" type="date" required th:value="${today}"></div>
-            <div class="form-field"><label for="quarantine-until">Quarantine through <span class="optional-label">(optional)</span></label><input id="quarantine-until" name="quarantineUntil" type="date"></div>
-            <div class="form-field"><label for="vaccination-history">Vaccination / medical history</label><textarea id="vaccination-history" name="vaccinationHistory" maxlength="2000" rows="2"></textarea></div>
-            <fieldset class="tag-field"><legend>Compatibility profile</legend><label class="filter-option" th:each="tag : ${compatibilityOptions}"><input type="checkbox" name="compatibilityTags" th:value="${tag}"><span th:text="${tag.label}">Good with children</span></label></fieldset>
-            <label class="checkbox-field"><input type="checkbox" name="available" value="true"> List as available for adoption or fostering</label>
-            <button class="button button-primary intake-submit" type="submit">Save intake</button>
-        </form>
     </section>
-    <section class="dashboard-panel">
-        <div class="panel-heading"><div><p class="eyebrow">Intake and quarantine queue</p><h2>Shelter inventory</h2></div><span class="role-badge" th:text="|${#lists.size(animals)} animals in care|">0 animals in care</span></div>
+    <section class="shelter-dashboard-view" id="shelter-view-inventory" data-shelter-view-panel="inventory" aria-hidden="true">
+    <section id="shelter-inventory" class="dashboard-panel">
+        <div class="panel-heading"><div><p class="eyebrow">Intake, health and placement queue</p><h2>Shelter inventory</h2></div><span class="role-badge" th:text="|${#lists.size(animals)} assigned animals|">0 animals</span></div>
         <div class="table-wrap">
             <table class="account-table">
-                <thead><tr><th>Animal</th><th>Species / breed / source</th><th>Age / size</th><th>Intake</th><th>Length of stay</th><th>Quarantine</th><th>Compatibility</th><th>Vaccination / medical history</th><th>Placement / listing</th></tr></thead>
+                <thead><tr><th>Animal / ID</th><th>Species / breed / source</th><th>Age / size</th><th>Intake</th><th>Length of stay</th><th>Quarantine / hold</th><th>Compatibility</th><th>Medical record</th><th>Care / location</th><th>Placement / outcome</th></tr></thead>
                 <tbody>
                 <tr th:each="animal : ${animals}">
-                    <td th:text="${animal.name}">Name</td><td><span th:text="${animal.species}">Species</span><br><span th:if="${animal.breed != null}" th:text="${animal.breed}">Breed</span><br><span th:text="${animal.intakeSource}">Source</span></td>
+                    <td><strong th:text="${animal.animalReference}">RQP-1</strong><br><span th:text="${animal.name}">Name</span><br><span th:if="${animal.microchipId != null}" th:text="|Microchip: ${animal.microchipId}|">Microchip ID</span><br><a class="table-link" th:if="${animal.intakePhotoData != null}" th:href="@{/shelter/animals/{id}/photo(id=${animal.id})}" target="_blank" rel="noopener">View intake photo</a></td>
+                    <td><span th:text="${animal.species}">Species</span><br><span th:if="${animal.breed != null}" th:text="${animal.breed}">Breed</span><br><span th:text="${animal.intakeSource}">Source</span><details th:if="${animal.intakeNotes != null}"><summary>Custody / intake notes</summary><p th:text="${animal.intakeNotes}">Intake notes</p></details></td>
                     <td th:text="|${animal.ageGroup != null ? animal.ageGroup : 'Not recorded'} / ${animal.size != null ? animal.size : 'Not recorded'}|">Not recorded</td>
                     <td th:text="${animal.intakeDate}">Date</td><td th:text="|${animal.lengthOfStayDays} days|">0 days</td>
-                    <td th:text="${animal.quarantineUntil != null ? animal.quarantineUntil : 'Not set'}">Not set</td>
+                    <td><span th:text="${animal.quarantineUntil != null ? animal.quarantineUntil : 'Quarantine not set'}">Quarantine</span><br><span th:text="${animal.legalHoldUntil != null ? animal.legalHoldUntil : 'No legal hold recorded'}">Legal hold</span></td>
                     <td th:text="${#strings.listJoin(animal.compatibilityTags.![label], ', ')}">No tags</td>
-                    <td><form class="table-edit-form" th:action="@{/shelter/animals/{id}/medical(id=${animal.id})}" method="post"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"><input name="quarantineUntil" type="date" th:value="${animal.quarantineUntil}"><textarea name="vaccinationHistory" rows="2" maxlength="2000" th:text="${animal.vaccinationHistory}"></textarea><button class="button button-small button-outline" type="submit">Save medical record</button></form></td>
-                    <td><span class="role-badge" th:text="${animal.status}">IN_CARE</span><form th:if="${animal.status.name() == 'IN_CARE'}" th:action="@{/shelter/animals/{id}/availability(id=${animal.id})}" method="post"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"><input type="hidden" name="available" th:value="${!animal.available}"><button class="button button-small" th:classappend="${animal.available} ? 'button-outline' : 'button-dark'" type="submit" th:text="${animal.available} ? 'Unlist' : 'List animal'">List animal</button></form>
-                        <form class="table-action-form" th:action="@{/shelter/animals/{id}/status(id=${animal.id})}" method="post"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"><select name="status" aria-label="Animal placement status"><option th:each="status : ${shelterStatuses}" th:value="${status}" th:selected="${status == animal.status}" th:text="${status}">Status</option></select><button class="button button-small button-outline" type="submit">Update</button></form>
+                    <td><form class="table-edit-form" th:action="@{/shelter/animals/{id}/medical(id=${animal.id})}" method="post"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"><label>Quarantine through<input name="quarantineUntil" type="date" th:value="${animal.quarantineUntil}"></label><label>Legal hold through<input name="legalHoldUntil" type="date" th:value="${animal.legalHoldUntil}"></label><label>Vaccination / medical history<textarea name="vaccinationHistory" rows="2" maxlength="2000" th:text="${animal.vaccinationHistory}"></textarea></label><button class="button button-small button-outline" type="submit">Save medical record</button></form></td>
+                    <td><span th:text="${animal.currentLocation != null ? animal.currentLocation : 'Location not set'}">Location</span><br><span th:text="${animal.assignedCaregiver != null ? animal.assignedCaregiver : 'No caregiver assigned'}">Caregiver</span>
+                        <details class="shelter-care-history"><summary>Care log (<span th:text="${careLogsByAnimal.containsKey(animal.id) ? #lists.size(careLogsByAnimal.get(animal.id)) : 0}">0</span>)</summary>
+                            <article th:each="careLog : ${careLogsByAnimal.get(animal.id)}"><strong th:text="${#strings.startsWith(careLog.notes, 'Placement status changed') ? 'OUTCOME' : careLog.type}">MEDICAL</strong><time th:text="${careLog.createdAt}">Date</time><p th:text="${careLog.notes}">Care notes</p><span th:if="${careLog.locationSnapshot != null}" th:text="|Location: ${careLog.locationSnapshot}|">Location</span><span th:text="|Recorded by ${careLog.recordedBy}|">Staff member</span></article>
+                        </details>
+                        <form class="table-edit-form" th:action="@{/shelter/animals/{id}/care(id=${animal.id})}" method="post"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"><label>Care activity<select name="type" required><option th:each="careType : ${shelterCareTypes}" th:value="${careType}" th:text="${careType}">FEEDING</option></select></label><label>Care note<textarea name="notes" rows="2" maxlength="2000" required></textarea></label><label>Update location <input name="currentLocation" maxlength="120" th:value="${animal.currentLocation}"></label><label>Responsible staff <input name="assignedCaregiver" maxlength="100" th:value="${animal.assignedCaregiver}"></label><button class="button button-small button-outline" type="submit">Record care activity</button></form>
+                    </td>
+                    <td><span class="role-badge" th:text="${animal.status}">IN_CARE</span><form th:if="${animal.status.name() == 'IN_CARE'}" th:action="@{/shelter/animals/{id}/availability(id=${animal.id})}" method="post"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"><input type="hidden" name="available" th:value="${!animal.available}"><button class="button button-small" th:classappend="${animal.available} ? 'button-outline' : 'button-dark'" type="submit" th:disabled="${!animal.available and (animal.isInQuarantine() or animal.isOnLegalHold())}" th:text="${animal.available} ? 'Unlist' : 'List animal'">List animal</button></form>
+                        <form class="table-edit-form" th:if="${animal.status.name() == 'IN_CARE'}" th:action="@{/shelter/animals/{id}/status(id=${animal.id})}" method="post"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"><label>Placement outcome<select name="status" aria-label="Animal placement status"><option value="IN_CARE" selected>IN_CARE</option><option value="RECLAIMED">RECLAIMED</option><option value="TRANSFERRED">TRANSFERRED</option><option value="RELEASED">RELEASED</option></select></label><label>Outcome note <span class="optional-label">(required when closing this record)</span><input name="outcomeNote" maxlength="500"></label><button class="button button-small button-outline" type="submit">Save outcome</button></form>
+                        <p th:if="${animal.status.name() != 'IN_CARE'}">Final outcome recorded. See the care log for who recorded it and when.</p>
                     </td>
                 </tr>
-                <tr th:if="${#lists.isEmpty(animals)}"><td colspan="9">No shelter intakes have been recorded.</td></tr>
+                <tr th:if="${#lists.isEmpty(animals)}"><td colspan="10">No animals are assigned to this shelter yet.</td></tr>
                 </tbody>
             </table>
         </div>
     </section>
-    <section class="dashboard-panel">
+    </section>
+    <section class="shelter-dashboard-view" id="shelter-view-legacy" data-shelter-view-panel="legacy" aria-hidden="true">
+    <section id="shelter-unassigned" class="dashboard-panel" th:if="${!#lists.isEmpty(unassignedAnimals)}">
+        <div class="panel-heading"><div><p class="eyebrow">Data cleanup</p><h2>Unassigned legacy animals</h2></div><span class="role-badge role-badge-admin">Read only</span></div>
+        <p>These older records are not assigned to a shelter. They are shown for visibility only; contact a system administrator to assign ownership.</p>
+        <div class="table-wrap"><table class="account-table"><thead><tr><th>System ID / animal</th><th>Species</th><th>Intake source</th><th>Status</th></tr></thead><tbody>
+            <tr th:each="animal : ${unassignedAnimals}"><td th:text="|${animal.animalReference} · ${animal.name}|">RQP-1 · Animal</td><td th:text="${animal.species}">Species</td><td th:text="${animal.intakeSource}">Source</td><td th:text="${animal.status}">IN_CARE</td></tr>
+        </tbody></table></div>
+    </section>
+    </section>
+    <section class="shelter-dashboard-view" id="shelter-view-applications" data-shelter-view-panel="applications" aria-hidden="true">
+    <section id="shelter-applications" class="dashboard-panel">
         <div class="panel-heading"><div><p class="eyebrow">Matching and placement</p><h2>Adoption application board</h2></div></div>
         <div class="application-board">
             <section class="application-lane">
@@ -96,6 +210,7 @@
                         <label class="application-date-picker">Meet-and-greet time<input name="meetGreetAt" type="datetime-local" th:value="${inquiry.meetGreetAt != null ? #temporals.format(inquiry.meetGreetAt, 'yyyy-MM-dd''T''HH:mm') : ''}"></label>
                         <select name="meetGreetFormat" aria-label="Meet-and-greet format"><option value="">Choose format</option><option value="ONLINE" th:selected="${inquiry.meetGreetFormat == 'ONLINE'}">Virtual</option><option value="IN_PERSON" th:selected="${inquiry.meetGreetFormat == 'IN_PERSON'}">In person</option></select>
                         <select name="stage" aria-label="Application decision"><option value="IN_REVIEW">Move to review</option><option value="MEET_AND_GREET_SCHEDULED">Schedule meet-and-greet</option><option value="APPROVED">Approve</option><option value="DECLINED">Decline</option></select>
+                        <label>Signed placement agreement reference (required to approve)<input name="placementAgreementReference" maxlength="120" th:value="${inquiry.placementAgreementReference}"></label>
                         <button class="button button-small button-outline" type="submit">Update</button>
                     </form>
                 </article>
@@ -112,6 +227,7 @@
                         <label class="application-date-picker">Meet-and-greet time<input name="meetGreetAt" type="datetime-local" th:value="${inquiry.meetGreetAt != null ? #temporals.format(inquiry.meetGreetAt, 'yyyy-MM-dd''T''HH:mm') : ''}"></label>
                         <select name="meetGreetFormat" aria-label="Meet-and-greet format"><option value="">Choose format</option><option value="ONLINE" th:selected="${inquiry.meetGreetFormat == 'ONLINE'}">Virtual</option><option value="IN_PERSON" th:selected="${inquiry.meetGreetFormat == 'IN_PERSON'}">In person</option></select>
                         <select name="stage" aria-label="Application decision"><option value="IN_REVIEW" selected>Keep in review</option><option value="MEET_AND_GREET_SCHEDULED">Schedule meet-and-greet</option><option value="APPROVED">Approve</option><option value="DECLINED">Decline</option></select>
+                        <label>Signed placement agreement reference (required to approve)<input name="placementAgreementReference" maxlength="120" th:value="${inquiry.placementAgreementReference}"></label>
                         <button class="button button-small button-outline" type="submit">Update</button>
                     </form>
                 </article>
@@ -128,6 +244,7 @@
                         <label class="application-date-picker">Meet-and-greet time<input name="meetGreetAt" type="datetime-local" th:value="${inquiry.meetGreetAt != null ? #temporals.format(inquiry.meetGreetAt, 'yyyy-MM-dd''T''HH:mm') : ''}"></label>
                         <select name="meetGreetFormat" aria-label="Meet-and-greet format"><option value="">Choose format</option><option value="ONLINE" th:selected="${inquiry.meetGreetFormat == 'ONLINE'}">Virtual</option><option value="IN_PERSON" th:selected="${inquiry.meetGreetFormat == 'IN_PERSON'}">In person</option></select>
                         <select name="stage" aria-label="Application decision"><option value="MEET_AND_GREET_SCHEDULED" selected>Keep scheduled</option><option value="APPROVED">Approve</option><option value="DECLINED">Decline</option></select>
+                        <label>Signed placement agreement reference (required to approve)<input name="placementAgreementReference" maxlength="120" th:value="${inquiry.placementAgreementReference}"></label>
                         <button class="button button-small button-outline" type="submit">Update</button>
                     </form>
                 </article>
@@ -138,6 +255,7 @@
                 <article class="application-card" th:each="inquiry : ${applications}" th:if="${inquiry.stage.name() == 'APPROVED'}">
                     <div class="application-card-heading"><strong th:text="${inquiry.animalName}">Animal</strong><span class="role-badge" th:text="${inquiry.type}">ADOPTION</span></div>
                     <p th:text="${inquiry.applicantEmail}">Applicant</p><p th:text="${inquiry.compatibilityNotes}">Compatibility notes</p>
+                    <p th:text="|Signed placement agreement: ${inquiry.placementAgreementReference != null ? inquiry.placementAgreementReference : 'Not recorded'}|">Placement agreement</p>
                     <span class="application-date" th:text="${#temporals.format(inquiry.createdAt, 'yyyy-MM-dd')}">Date</span>
                 </article>
                 <p class="application-empty" th:if="${#lists.size(applications.?[stage.name() == 'APPROVED']) == 0}">No approved placements yet.</p>
@@ -153,6 +271,57 @@
             </section>
         </div>
     </section>
+    </section>
+</div>
 </main>
+<script>
+const shelterWorkspaceNav = document.querySelector(".shelter-workspace-nav");
+if (shelterWorkspaceNav) {
+    const shelterNavLinks = [...shelterWorkspaceNav.querySelectorAll("a[data-shelter-view]")];
+    const shelterViews = [...document.querySelectorAll("[data-shelter-view-panel]")];
+
+    function activateShelterView(viewName, scrollToView = false) {
+        const activeLink = shelterNavLinks.find(link => link.dataset.shelterView === viewName);
+        const activeView = shelterViews.find(view => view.dataset.shelterViewPanel === viewName);
+        if (!activeLink || !activeView) return;
+
+        shelterNavLinks.forEach(link => {
+            const isActive = link === activeLink;
+            link.classList.toggle("active", isActive);
+            if (isActive) link.setAttribute("aria-current", "page");
+            else link.removeAttribute("aria-current");
+        });
+        shelterViews.forEach(view => {
+            const isActive = view === activeView;
+            view.classList.toggle("active", isActive);
+            view.setAttribute("aria-hidden", String(!isActive));
+        });
+
+        if (scrollToView) {
+            activeView.scrollIntoView({
+                behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+                block: "start"
+            });
+        }
+    };
+
+    shelterWorkspaceNav.addEventListener("click", event => {
+        const link = event.target instanceof Element ? event.target.closest("a[data-shelter-view]") : null;
+        if (!link || !shelterWorkspaceNav.contains(link)) return;
+
+        event.preventDefault();
+        if (window.location.hash !== link.hash) window.history.pushState(null, "", link.hash);
+        activateShelterView(link.dataset.shelterView, true);
+    });
+
+    window.addEventListener("popstate", () => {
+        const activeLink = shelterNavLinks.find(link => link.hash === window.location.hash);
+        activateShelterView(activeLink?.dataset.shelterView || "overview");
+    });
+
+    const initialLink = shelterNavLinks.find(link => link.hash === window.location.hash);
+    activateShelterView(initialLink?.dataset.shelterView || "overview");
+}
+</script>
 </body>
 </html>

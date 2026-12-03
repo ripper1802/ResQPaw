@@ -1,0 +1,177 @@
+@view-transition {
+    navigation: auto;
+}
+
+.citizen-dashboard-content {
+    view-transition-name: citizen-dashboard-content;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+    animation: none;
+}
+
+::view-transition-old(citizen-dashboard-content) {
+    animation: citizen-content-leave .18s ease-in both;
+}
+
+::view-transition-new(citizen-dashboard-content) {
+    animation: citizen-content-enter .34s cubic-bezier(.2, .7, .25, 1) both;
+}
+
+@keyframes citizen-content-leave {
+    to {
+        opacity: 0;
+        transform: translateX(-14px);
+    }
+}
+
+@keyframes citizen-content-enter {
+    from {
+        opacity: 0;
+        transform: translateX(18px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+@keyframes citizen-dashboard-sidebar-enter {
+    from {
+        opacity: 0;
+        transform: translateX(-24px);
+    }
+    75% {
+        opacity: 1;
+        transform: translateX(4px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+@keyframes citizen-dashboard-item-enter {
+    from {
+        opacity: 0;
+        transform: translateY(14px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes citizen-sidebar-link-enter {
+    from {
+        opacity: 0;
+        transform: translateX(-10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+html.citizen-dashboard-entry .citizen-sidebar {
+    animation: citizen-dashboard-sidebar-enter .62s cubic-bezier(.2, .7, .25, 1) backwards;
+}
+
+html.citizen-dashboard-entry .citizen-sidebar-profile {
+    animation: citizen-sidebar-link-enter .42s ease-out .08s backwards;
+}
+
+html.citizen-dashboard-entry .citizen-workspace-nav > a {
+    animation: citizen-sidebar-link-enter .4s ease-out backwards;
+}
+
+html.citizen-dashboard-entry .citizen-workspace-nav > a:nth-of-type(1) {
+    animation-delay: .16s;
+}
+
+html.citizen-dashboard-entry .citizen-workspace-nav > a:nth-of-type(2) {
+    animation-delay: .22s;
+}
+
+html.citizen-dashboard-entry .citizen-workspace-nav > a:nth-of-type(3) {
+    animation-delay: .28s;
+}
+
+html.citizen-dashboard-entry .citizen-workspace-nav > a:nth-of-type(4) {
+    animation-delay: .34s;
+}
+
+html.citizen-dashboard-entry .citizen-dashboard-content > * {
+    animation: citizen-dashboard-item-enter .48s cubic-bezier(.2, .7, .25, 1) backwards;
+}
+
+html.citizen-dashboard-entry .citizen-dashboard-content > *:nth-child(1) {
+    animation-delay: .08s;
+}
+
+html.citizen-dashboard-entry .citizen-dashboard-content > *:nth-child(2) {
+    animation-delay: .14s;
+}
+
+html.citizen-dashboard-entry .citizen-dashboard-content > *:nth-child(3) {
+    animation-delay: .2s;
+}
+
+html.citizen-dashboard-entry .citizen-dashboard-content > *:nth-child(4) {
+    animation-delay: .26s;
+}
+
+html.citizen-dashboard-entry .citizen-dashboard-content > *:nth-child(5) {
+    animation-delay: .32s;
+}
+
+html.citizen-dashboard-entry .citizen-dashboard-content > *:nth-child(6) {
+    animation-delay: .38s;
+}
+
+@keyframes shelter-view-enter {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+html.shelter-dashboard-tabs .shelter-dashboard-view.active {
+    animation: shelter-view-enter .28s ease-out;
+}
+
+html.responder-dashboard-tabs .responder-dashboard-view.active {
+    animation: citizen-dashboard-item-enter .3s ease-out;
+}
+
+html.admin-dashboard-tabs .admin-dashboard-view:not(.active) {
+    display: none;
+}
+
+body.admin-dashboard-page.admin-profile-edit-mode .admin-dashboard-view {
+    display: none;
+}
+
+html.admin-dashboard-tabs .admin-dashboard-view.active {
+    animation: citizen-dashboard-item-enter .3s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html.citizen-dashboard-entry .citizen-sidebar,
+    html.citizen-dashboard-entry .citizen-sidebar-profile,
+    html.citizen-dashboard-entry .citizen-workspace-nav > a,
+    html.citizen-dashboard-entry .citizen-dashboard-content > *,
+    html.shelter-dashboard-tabs .shelter-dashboard-view.active,
+    html.responder-dashboard-tabs .responder-dashboard-view.active,
+    html.admin-dashboard-tabs .admin-dashboard-view.active,
+    ::view-transition-group(citizen-dashboard-content),
+    ::view-transition-old(citizen-dashboard-content),
+    ::view-transition-new(citizen-dashboard-content) {
+        animation: none;
+    }
+}

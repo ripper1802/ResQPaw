@@ -9,14 +9,23 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&amp;family=Manrope:wght@500;600;700;800&amp;display=swap" rel="stylesheet">
     <link rel="stylesheet" th:href="@{/css/styles.css}">
+    <link rel="stylesheet" th:href="@{/css/citizen-dashboard-transitions.css}">
+    <script>
+        const adminDashboardNavigationPending = sessionStorage.getItem("admin-dashboard-navigation") === "true";
+        sessionStorage.removeItem("admin-dashboard-navigation");
+        document.documentElement.classList.add("admin-dashboard-tabs");
+        if (!adminDashboardNavigationPending && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            document.documentElement.classList.add("citizen-dashboard-entry");
+        }
+    </script>
 </head>
-<body class="dashboard-page">
+<body class="dashboard-page citizen-dashboard-page admin-dashboard-page"
+      th:classappend="${profileEditMode} ? 'admin-profile-edit-mode'">
 <div th:replace="~{fragments/theme-toggle :: themeToggle}"></div>
 <header class="site-header">
     <a class="brand" th:href="@{/}" aria-label="ResQPaw home"><img class="brand-mark" th:src="@{/images/resqpaw-logo.png}" alt="ResQPaw logo" /><span>resq<span class="brand-accent">paw</span></span></a>
     <a class="dashboard-home-link button button-small button-outline" th:href="@{/}">Home</a>
     <div class="header-actions">
-        <div th:replace="~{fragments/account-profile :: accountProfile}"></div>
         <span class="role-badge role-badge-admin">SYSTEM ADMINISTRATOR</span>
         <form th:action="@{/logout}" method="post">
             <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
@@ -24,142 +33,328 @@
         </form>
     </div>
 </header>
-<main class="dashboard-wrap">
-    <section class="dashboard-heading">
-        <p class="eyebrow">Platform administration</p>
-        <h1>System <span>overview</span></h1>
-        <p>Manage access, review operational indicators, and monitor the municipal rescue platform.</p>
-    </section>
-    <div class="notice notice-success" role="status" th:if="${successMessage}" th:text="${successMessage}"></div>
-    <div class="notice notice-error" role="alert" th:if="${errorMessage}" th:text="${errorMessage}"></div>
-    <section class="stat-grid admin-stat-grid" aria-label="Municipal reports">
-        <article class="stat-card"><span>Total accounts</span><strong th:text="${totalAccounts}">0</strong></article>
-        <article class="stat-card"><span>Pending incidents</span><strong th:text="${pendingIncidents}">0</strong></article>
-        <article class="stat-card"><span>Resolved incidents</span><strong th:text="${resolvedIncidents}">0</strong></article>
-        <article class="stat-card"><span>Incidents this month</span><strong th:text="${incidentsThisMonth}">0</strong></article>
-        <article class="stat-card"><span>Incidents last month</span><strong th:text="${incidentsLastMonth}">0</strong></article>
-        <article class="stat-card"><span>Average dispatch response</span><strong th:text="|${#numbers.formatDecimal(averageDispatchMinutes, 1, 1)} min|">0 min</strong></article>
-        <article class="stat-card"><span>Shelter occupancy</span><strong th:text="|${shelterOccupancy} / ${shelterCapacity}|">0 / 100</strong></article>
-        <article class="stat-card"><span>Adoption / foster inquiries</span><strong th:text="${adoptionApplications}">0</strong></article>
-        <article class="stat-card"><span>Database integrity</span><strong th:text="${databaseIntegrity == 'ok' ? 'Healthy' : databaseIntegrity}">Healthy</strong></article>
-    </section>
-    <section class="dashboard-panel">
-        <div class="panel-heading">
-            <div>
+<main class="dashboard-wrap citizen-dashboard-layout">
+    <aside class="partner-sidebar citizen-sidebar admin-sidebar" aria-label="Administrator workspace">
+        <section class="partner-sidebar-profile citizen-sidebar-profile" aria-label="Administrator account profile"
+                 th:unless="${profileEditMode}">
+            <img class="account-avatar" th:src="@{/account/profile-picture/{id}(id=${currentAccount.id})}"
+                 th:alt="|${currentAccount.name}'s profile picture|">
+            <div class="partner-sidebar-profile-copy">
+                <strong th:text="${currentAccount.name}">Administrator</strong>
+                <span th:text="${currentAccount.email}">admin@example.com</span>
+            </div>
+            <a class="partner-profile-edit" th:href="@{/admin/dashboard(editProfile=true)}">
+                <span aria-hidden="true">⚙</span><strong>Edit profile</strong>
+            </a>
+        </section>
+        <nav class="partner-page-nav citizen-page-nav citizen-workspace-nav admin-workspace-nav"
+             aria-label="Administrator dashboard pages">
+            <p class="partner-page-nav-title">Administration</p>
+            <a class="active" th:href="@{/admin/dashboard} + '#admin-view-overview'"
+               th:attr="data-admin-view=${profileEditMode ? null : 'overview'}" aria-current="page"><span aria-hidden="true">🏠</span><strong>Overview</strong></a>
+            <a th:href="@{/admin/dashboard} + '#admin-view-create-account'"
+               th:attr="data-admin-view=${profileEditMode ? null : 'create-account'}"><span aria-hidden="true">➕</span><strong>Create account</strong></a>
+            <a th:href="@{/admin/dashboard} + '#admin-view-accounts'"
+               th:attr="data-admin-view=${profileEditMode ? null : 'accounts'}"><span aria-hidden="true">👥</span><strong>Accounts &amp; roles</strong></a>
+            <a th:href="@{/admin/dashboard} + '#admin-view-distribution'"
+               th:attr="data-admin-view=${profileEditMode ? null : 'distribution'}"><span aria-hidden="true">📊</span><strong>Role distribution</strong></a>
+            <a th:href="@{/admin/dashboard} + '#admin-view-audit'"
+               th:attr="data-admin-view=${profileEditMode ? null : 'audit'}"><span aria-hidden="true">📋</span><strong>Role audit</strong></a>
+        </nav>
+    </aside>
+    <div class="citizen-dashboard-content">
+        <div class="notice notice-success" role="status" th:if="${successMessage}" th:text="${successMessage}"></div>
+        <div class="notice notice-error" role="alert" th:if="${errorMessage}" th:text="${errorMessage}"></div>
+        <section class="dashboard-panel partner-profile-editor admin-profile-editor" th:if="${profileEditMode}">
+            <div class="panel-heading">
+                <div><p class="eyebrow">Administrator workspace</p><h2>Edit profile</h2></div>
+                <a class="button button-small button-outline" th:href="@{/admin/dashboard}">Cancel</a>
+            </div>
+            <div class="partner-profile-editor-grid">
+                <div class="partner-profile-photo">
+                    <button class="partner-profile-picture-view" type="button"
+                            aria-haspopup="dialog" aria-controls="admin-profile-picture-dialog"
+                            onclick="document.body.classList.add('citizen-photo-open'); document.getElementById('admin-profile-picture-dialog').showModal()">
+                        <img class="profile-picture-preview"
+                             th:src="@{/account/profile-picture/{id}(id=${currentAccount.id})}"
+                             th:alt="|${currentAccount.name}'s profile picture|">
+                        <span>View profile photo</span>
+                    </button>
+                    <dialog class="partner-profile-picture-dialog" id="admin-profile-picture-dialog"
+                            aria-label="Profile photo"
+                            onclose="document.body.classList.remove('citizen-photo-open')">
+                        <form method="dialog" class="partner-profile-dialog-actions">
+                            <button class="button button-small button-outline" type="submit" autofocus>← Back to edit profile</button>
+                        </form>
+                        <img class="partner-profile-picture-expanded"
+                             th:src="@{/account/profile-picture/{id}(id=${currentAccount.id})}"
+                             th:alt="|Full-size profile picture for ${currentAccount.name}|">
+                    </dialog>
+                    <form class="profile-picture-upload-form"
+                          th:action="@{/account/profile-picture}" method="post" enctype="multipart/form-data">
+                        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                        <input type="hidden" name="returnToAdminDashboard" value="true">
+                        <input class="visually-hidden" id="admin-profile-picture-upload" type="file" name="picture"
+                               accept="image/png,image/jpeg" required aria-label="Choose profile picture"
+                               onchange="this.form.submit()">
+                        <label class="button button-small button-outline" for="admin-profile-picture-upload">Change photo</label>
+                    </form>
+                </div>
+                <form class="registration-form citizen-profile-form"
+                      th:action="@{/admin/profile}" th:object="${profileForm}" method="post">
+                    <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                    <input type="hidden" name="returnToAdminDashboard" value="true">
+                    <div class="form-field">
+                        <label for="admin-name">Your name</label>
+                        <input id="admin-name" type="text" th:field="*{name}" required maxlength="80"
+                               autocomplete="name" th:classappend="${#fields.hasErrors('name')} ? 'input-error'">
+                        <p class="field-error" th:if="${#fields.hasErrors('name')}" th:errors="*{name}"></p>
+                    </div>
+                    <div class="form-field">
+                        <label for="admin-email">Email address</label>
+                        <input id="admin-email" type="email" th:field="*{email}" required maxlength="254"
+                               autocomplete="email" th:classappend="${#fields.hasErrors('email')} ? 'input-error'">
+                        <p class="field-error" th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></p>
+                    </div>
+                    <div class="form-field">
+                        <label for="admin-currentPassword">Current password</label>
+                        <input id="admin-currentPassword" type="password" th:field="*{currentPassword}" required
+                               autocomplete="current-password" th:classappend="${#fields.hasErrors('currentPassword')} ? 'input-error'">
+                        <p class="field-error" th:if="${#fields.hasErrors('currentPassword')}" th:errors="*{currentPassword}"></p>
+                    </div>
+                    <div class="form-field">
+                        <label for="admin-newPassword">New password <span class="optional-label">(optional)</span></label>
+                        <input id="admin-newPassword" type="password" th:field="*{newPassword}" minlength="8" maxlength="72"
+                               autocomplete="new-password" placeholder="Leave blank to keep your current password"
+                               th:classappend="${#fields.hasErrors('newPassword')} ? 'input-error'">
+                        <p class="field-error" th:if="${#fields.hasErrors('newPassword')}" th:errors="*{newPassword}"></p>
+                    </div>
+                    <button class="button button-primary form-submit" type="submit">Save profile <span aria-hidden="true">→</span></button>
+                </form>
+            </div>
+        </section>
+        <section class="admin-dashboard-view active" id="admin-view-overview"
+                 data-admin-view-panel="overview" aria-hidden="false" th:unless="${profileEditMode}">
+            <section class="dashboard-heading">
+                <p class="eyebrow">Platform administration</p>
+                <h1>System <span>overview</span></h1>
+                <p>Manage access, review operational indicators, and monitor the municipal rescue platform.</p>
+            </section>
+            <section class="stat-grid admin-stat-grid" aria-label="Municipal reports">
+                <article class="stat-card"><span>Total accounts</span><strong th:text="${totalAccounts}">0</strong></article>
+                <article class="stat-card"><span>Pending incidents</span><strong th:text="${pendingIncidents}">0</strong></article>
+                <article class="stat-card"><span>Resolved incidents</span><strong th:text="${resolvedIncidents}">0</strong></article>
+                <article class="stat-card"><span>Incidents this month</span><strong th:text="${incidentsThisMonth}">0</strong></article>
+                <article class="stat-card"><span>Incidents last month</span><strong th:text="${incidentsLastMonth}">0</strong></article>
+                <article class="stat-card"><span>Average dispatch response</span><strong th:text="|${#numbers.formatDecimal(averageDispatchMinutes, 1, 1)} min|">0 min</strong></article>
+                <article class="stat-card"><span>Shelter occupancy</span><strong th:text="|${shelterOccupancy} / ${shelterCapacity}|">0 / 100</strong></article>
+                <article class="stat-card"><span>Adoption / foster inquiries</span><strong th:text="${adoptionApplications}">0</strong></article>
+                <article class="stat-card"><span>Database integrity</span><strong th:text="${databaseIntegrity == 'ok' ? 'Healthy' : databaseIntegrity}">Healthy</strong></article>
+            </section>
+        </section>
+        <section class="admin-dashboard-view" id="admin-view-create-account"
+                 data-admin-view-panel="create-account" aria-hidden="true"
+                 th:classappend="${staffAccountFormErrors} ? 'admin-account-errors'">
+            <section class="dashboard-heading">
                 <p class="eyebrow">Staff and partner onboarding</p>
-                <h2>Create a role-based account</h2>
-            </div>
-        </div>
-        <p class="panel-intro">Create responder, shelter, partner, or additional system administrator accounts. Citizen accounts must use public registration.</p>
-        <form class="workflow-form" th:action="@{/admin/accounts}" th:object="${staffAccountForm}" method="post">
-            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
-            <div class="form-field">
-                <label for="staff-name">Name</label>
-                <input id="staff-name" type="text" th:field="*{name}" required maxlength="80" autocomplete="name" th:classappend="${#fields.hasErrors('name')} ? 'input-error'">
-                <p class="field-error" th:if="${#fields.hasErrors('name')}" th:errors="*{name}"></p>
-            </div>
-            <div class="form-field">
-                <label for="staff-email">Email address</label>
-                <input id="staff-email" type="email" th:field="*{email}" required maxlength="254" autocomplete="email" th:classappend="${#fields.hasErrors('email')} ? 'input-error'">
-                <p class="field-error" th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></p>
-            </div>
-            <div class="form-field">
-                <label for="staff-password">Temporary password</label>
-                <input id="staff-password" type="password" th:field="*{password}" required minlength="8" maxlength="72" autocomplete="new-password" th:classappend="${#fields.hasErrors('password')} ? 'input-error'">
-                <p class="field-hint">At least 8 characters and no more than 72 UTF-8 bytes. Share it securely.</p>
-                <p class="field-error" th:if="${#fields.hasErrors('password')}" th:errors="*{password}"></p>
-            </div>
-            <div class="form-field">
-                <label for="staff-role">Role</label>
-                <select id="staff-role" name="role" required>
-                    <option th:each="role : ${staffRoles}" th:value="${role}"
-                            th:selected="${staffAccountRole == role or (staffAccountRole == null and role.name() == 'RESPONDER')}"
-                            th:text="${role.name() == 'SUPERADMIN' ? 'System Administrator' : (role.name() == 'SHELTER_ADMIN' ? 'Shelter Administrator / Municipal Veterinary' : (role.name() == 'PARTNER_ORG' ? 'Animal Welfare Partner' : 'Field Responder'))}">Field Responder</option>
-                </select>
-                <p class="field-error" th:if="${#fields.hasGlobalErrors()}" th:each="error : ${#fields.globalErrors()}" th:text="${error}"></p>
-            </div>
-            <button class="button button-primary" type="submit">Create staff account <span aria-hidden="true">→</span></button>
-        </form>
-    </section>
-    <section class="dashboard-panel">
-        <div class="panel-heading">
-            <div>
+                <h1>Create a role-based account</h1>
+                <p>Set up operational access for staff and trusted partner organizations.</p>
+            </section>
+            <section class="dashboard-panel">
+                <div class="panel-heading">
+                    <div><p class="eyebrow">Staff and partner onboarding</p><h2>Create a role-based account</h2></div>
+                </div>
+                <p class="panel-intro">Create responder, shelter, partner, or additional system administrator accounts. Citizen accounts must use public registration.</p>
+                <form class="workflow-form" th:action="@{/admin/accounts}" th:object="${staffAccountForm}" method="post">
+                    <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                    <div class="form-field">
+                        <label for="staff-name">Name</label>
+                        <input id="staff-name" type="text" th:field="*{name}" required maxlength="80" autocomplete="name" th:classappend="${#fields.hasErrors('name')} ? 'input-error'">
+                        <p class="field-error" th:if="${#fields.hasErrors('name')}" th:errors="*{name}"></p>
+                    </div>
+                    <div class="form-field">
+                        <label for="staff-email">Email address</label>
+                        <input id="staff-email" type="email" th:field="*{email}" required maxlength="254" autocomplete="email" th:classappend="${#fields.hasErrors('email')} ? 'input-error'">
+                        <p class="field-error" th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></p>
+                    </div>
+                    <div class="form-field">
+                        <label for="staff-password">Temporary password</label>
+                        <input id="staff-password" type="password" th:field="*{password}" required minlength="8" maxlength="72" autocomplete="new-password" th:classappend="${#fields.hasErrors('password')} ? 'input-error'">
+                        <p class="field-hint">At least 8 characters and no more than 72 UTF-8 bytes. Share it securely.</p>
+                        <p class="field-error" th:if="${#fields.hasErrors('password')}" th:errors="*{password}"></p>
+                    </div>
+                    <div class="form-field">
+                        <label for="staff-role">Role</label>
+                        <select id="staff-role" name="role" required>
+                            <option th:each="role : ${staffRoles}" th:value="${role}"
+                                    th:selected="${staffAccountRole == role or (staffAccountRole == null and role.name() == 'RESPONDER')}"
+                                    th:text="${role.name() == 'SUPERADMIN' ? 'System Administrator' : (role.name() == 'SHELTER_ADMIN' ? 'Shelter Administrator / Municipal Veterinary' : (role.name() == 'PARTNER_ORG' ? 'Animal Welfare Partner' : 'Field Responder'))}">Field Responder</option>
+                        </select>
+                        <p class="field-error" th:if="${#fields.hasGlobalErrors()}" th:each="error : ${#fields.globalErrors()}" th:text="${error}"></p>
+                    </div>
+                    <button class="button button-primary" type="submit">Create staff account <span aria-hidden="true">→</span></button>
+                </form>
+            </section>
+        </section>
+        <section class="admin-dashboard-view" id="admin-view-accounts"
+                 data-admin-view-panel="accounts" aria-hidden="true">
+            <section class="dashboard-heading">
                 <p class="eyebrow">Identity and permissions</p>
-                <h2>Accounts and role assignments</h2>
-            </div>
-        </div>
-        <div class="table-wrap">
-            <table class="account-table">
-                <thead><tr><th>Profile picture</th><th>Name</th><th>Email</th><th>Current role</th><th>Joined</th><th>Account status</th><th>Assign role</th><th>Manage</th></tr></thead>
-                <tbody>
-                <tr th:each="account : ${accounts}">
-                    <td><img class="account-avatar account-table-avatar" th:src="@{/account/profile-picture/{id}(id=${account.id})}" th:alt="|${account.name}'s profile picture|"></td>
-                    <td th:text="${account.name}">Name</td>
-                    <td th:text="${account.email}">email@example.com</td>
-                    <td><span class="role-badge" th:text="${account.role.name() == 'USER' ? 'CITIZEN' : account.role}">CITIZEN</span></td>
-                    <td th:text="${#temporals.format(account.createdAt, 'yyyy-MM-dd')}">2026-01-01</td>
-                    <td><span class="role-badge" th:text="${account.archived ? 'ARCHIVED' : 'ACTIVE'}">ACTIVE</span></td>
-                    <td><form class="table-action-form" th:action="@{/admin/accounts/role}" method="post"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"><input type="hidden" name="email" th:value="${account.email}"><select name="role" aria-label="Assign account role"><option th:each="role : ${roles}" th:value="${role}" th:selected="${role == account.role}" th:text="${role.name() == 'USER' ? 'Citizen / Community Resident' : role}">Role</option></select><button class="button button-small button-outline" type="submit">Save</button></form></td>
-                    <td>
-                        <div class="table-action-form">
-                            <form th:if="${account.archived}" th:action="@{/admin/accounts/{id}/restore(id=${account.id})}" method="post">
-                                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
-                                <button class="button button-small button-outline" type="submit">Restore</button>
-                            </form>
-                            <form th:unless="${account.archived}" th:action="@{/admin/accounts/{id}/archive(id=${account.id})}" method="post">
-                                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
-                                <button class="button button-small button-outline" type="submit">Archive</button>
-                            </form>
-                            <form class="delete-account-form" th:action="@{/admin/accounts/{id}/delete(id=${account.id})}" method="post" th:attr="data-account-email=${account.email}">
-                                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
-                                <button class="button button-small button-outline" type="submit">Delete</button>
-                            </form>
-                        </div>
-                    </td>
-                </tr>
-                <tr th:if="${#lists.isEmpty(accounts)}"><td colspan="8">No accounts have registered yet.</td></tr>
-                </tbody>
-            </table>
-        </div>
-    </section>
-    <section class="dashboard-panel">
-        <div class="panel-heading"><div><p class="eyebrow">Role distribution</p><h2>Accounts by responsibility</h2></div></div>
-        <div class="role-count-grid">
-            <article class="role-count-card"><span>Citizens</span><strong th:text="${userAccounts}">0</strong></article>
-            <article class="role-count-card"><span>Field responders</span><strong th:text="${responderAccounts}">0</strong></article>
-            <article class="role-count-card"><span>Shelter administrators</span><strong th:text="${shelterAdminAccounts}">0</strong></article>
-            <article class="role-count-card"><span>Welfare partners</span><strong th:text="${partnerAccounts}">0</strong></article>
-            <article class="role-count-card"><span>System administrators</span><strong th:text="${superadminAccounts}">0</strong></article>
-        </div>
-    </section>
-    <section class="dashboard-panel">
-        <div class="panel-heading"><div><p class="eyebrow">Access governance audit</p><h2>Recent role changes</h2></div></div>
-        <p class="panel-intro">Review recorded account-role updates and who made each change.</p>
-        <div class="table-wrap">
-            <table class="account-table">
-                <thead><tr><th>Changed</th><th>Administrator</th><th>Account</th><th>Previous role</th><th>New role</th></tr></thead>
-                <tbody>
-                <tr th:each="change : ${roleChanges}">
-                    <td th:text="${#temporals.format(change.createdAt, 'yyyy-MM-dd HH:mm')}">Date</td>
-                    <td th:text="${change.actorEmail}">Admin</td><td th:text="${change.targetEmail}">Account</td>
-                    <td th:text="${change.previousRole == 'USER' ? 'CITIZEN' : change.previousRole}">USER</td>
-                    <td th:text="${change.newRole == 'USER' ? 'CITIZEN' : change.newRole}">RESPONDER</td>
-                </tr>
-                <tr th:if="${#lists.isEmpty(roleChanges)}"><td colspan="5">Role changes will be recorded here.</td></tr>
-                </tbody>
-            </table>
-        </div>
-    </section>
+                <h1>Accounts and role assignments</h1>
+                <p>Review access, assign responsibilities, and manage account status.</p>
+            </section>
+            <section class="dashboard-panel">
+                <div class="panel-heading">
+                    <div><p class="eyebrow">Identity and permissions</p><h2>Accounts and role assignments</h2></div>
+                </div>
+                <div class="table-wrap">
+                    <table class="account-table">
+                        <thead><tr><th>Profile picture</th><th>Name</th><th>Email</th><th>Current role</th><th>Joined</th><th>Account status</th><th>Assign role</th><th>Manage</th></tr></thead>
+                        <tbody>
+                        <tr th:each="account : ${accounts}">
+                            <td><img class="account-avatar account-table-avatar" th:src="@{/account/profile-picture/{id}(id=${account.id})}" th:alt="|${account.name}'s profile picture|"></td>
+                            <td th:text="${account.name}">Name</td>
+                            <td th:text="${account.email}">email@example.com</td>
+                            <td><span class="role-badge" th:text="${account.role.name() == 'USER' ? 'CITIZEN' : account.role}">CITIZEN</span></td>
+                            <td th:text="${#temporals.format(account.createdAt, 'yyyy-MM-dd')}">2026-01-01</td>
+                            <td><span class="role-badge" th:text="${account.archived ? 'ARCHIVED' : 'ACTIVE'}">ACTIVE</span></td>
+                            <td><form class="table-action-form" th:action="@{/admin/accounts/role}" method="post"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"><input type="hidden" name="email" th:value="${account.email}"><select name="role" aria-label="Assign account role"><option th:each="role : ${roles}" th:value="${role}" th:selected="${role == account.role}" th:text="${role.name() == 'USER' ? 'Citizen / Community Resident' : role}">Role</option></select><button class="button button-small button-outline" type="submit">Save</button></form></td>
+                            <td>
+                                <div class="table-action-form">
+                                    <form th:if="${account.archived}" th:action="@{/admin/accounts/{id}/restore(id=${account.id})}" method="post">
+                                        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                                        <button class="button button-small button-outline" type="submit">Restore</button>
+                                    </form>
+                                    <form th:unless="${account.archived}" th:action="@{/admin/accounts/{id}/archive(id=${account.id})}" method="post">
+                                        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                                        <button class="button button-small button-outline" type="submit">Archive</button>
+                                    </form>
+                                    <form class="delete-account-form" th:action="@{/admin/accounts/{id}/delete(id=${account.id})}" method="post" th:attr="data-account-email=${account.email}">
+                                        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                                        <button class="button button-small button-outline" type="submit">Delete</button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                        <tr th:if="${#lists.isEmpty(accounts)}"><td colspan="8">No accounts have registered yet.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </section>
+        <section class="admin-dashboard-view" id="admin-view-distribution"
+                 data-admin-view-panel="distribution" aria-hidden="true">
+            <section class="dashboard-heading">
+                <p class="eyebrow">Role distribution</p>
+                <h1>Accounts by responsibility</h1>
+                <p>See how platform accounts are distributed across operational roles.</p>
+            </section>
+            <section class="dashboard-panel">
+                <div class="panel-heading"><div><p class="eyebrow">Role distribution</p><h2>Accounts by responsibility</h2></div></div>
+                <div class="role-count-grid">
+                    <article class="role-count-card"><span>Citizens</span><strong th:text="${userAccounts}">0</strong></article>
+                    <article class="role-count-card"><span>Field responders</span><strong th:text="${responderAccounts}">0</strong></article>
+                    <article class="role-count-card"><span>Shelter administrators</span><strong th:text="${shelterAdminAccounts}">0</strong></article>
+                    <article class="role-count-card"><span>Welfare partners</span><strong th:text="${partnerAccounts}">0</strong></article>
+                    <article class="role-count-card"><span>System administrators</span><strong th:text="${superadminAccounts}">0</strong></article>
+                </div>
+            </section>
+        </section>
+        <section class="admin-dashboard-view" id="admin-view-audit"
+                 data-admin-view-panel="audit" aria-hidden="true">
+            <section class="dashboard-heading">
+                <p class="eyebrow">Access governance audit</p>
+                <h1>Recent role changes</h1>
+                <p>Track account-role updates and the administrator who made each change.</p>
+            </section>
+            <section class="dashboard-panel">
+                <div class="panel-heading"><div><p class="eyebrow">Access governance audit</p><h2>Recent role changes</h2></div></div>
+                <p class="panel-intro">Review recorded account-role updates and who made each change.</p>
+                <div class="table-wrap">
+                    <table class="account-table">
+                        <thead><tr><th>Changed</th><th>Administrator</th><th>Account</th><th>Previous role</th><th>New role</th></tr></thead>
+                        <tbody>
+                        <tr th:each="change : ${roleChanges}">
+                            <td th:text="${#temporals.format(change.createdAt, 'yyyy-MM-dd HH:mm')}">Date</td>
+                            <td th:text="${change.actorEmail}">Admin</td><td th:text="${change.targetEmail}">Account</td>
+                            <td th:text="${change.previousRole == 'USER' ? 'CITIZEN' : change.previousRole}">USER</td>
+                            <td th:text="${change.newRole == 'USER' ? 'CITIZEN' : change.newRole}">RESPONDER</td>
+                        </tr>
+                        <tr th:if="${#lists.isEmpty(roleChanges)}"><td colspan="5">Role changes will be recorded here.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </section>
+    </div>
 </main>
 <script>
-    document.querySelectorAll(".delete-account-form").forEach(form => {
-        form.addEventListener("submit", event => {
-            const email = form.dataset.accountEmail;
-            if (!window.confirm(`Permanently delete the account ${email}? This action cannot be undone.`)) {
-                event.preventDefault();
-            }
+const adminWorkspaceNav = document.querySelector(".admin-workspace-nav");
+if (adminWorkspaceNav) {
+    const adminNavLinks = [...adminWorkspaceNav.querySelectorAll("a[data-admin-view]")];
+    const adminViews = [...document.querySelectorAll("[data-admin-view-panel]")];
+
+    function activateAdminView(viewName, scrollToView = false) {
+        const activeLink = adminNavLinks.find(link => link.dataset.adminView === viewName);
+        const activeView = adminViews.find(view => view.dataset.adminViewPanel === viewName);
+        if (!activeLink || !activeView) return;
+
+        adminNavLinks.forEach(link => {
+            const isActive = link === activeLink;
+            link.classList.toggle("active", isActive);
+            if (isActive) link.setAttribute("aria-current", "page");
+            else link.removeAttribute("aria-current");
         });
+        adminViews.forEach(view => {
+            const isActive = view === activeView;
+            view.classList.toggle("active", isActive);
+            view.setAttribute("aria-hidden", String(!isActive));
+        });
+
+        if (scrollToView) {
+            activeView.scrollIntoView({
+                behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+                block: "start"
+            });
+        }
+    }
+
+    adminWorkspaceNav.addEventListener("click", event => {
+        const link = event.target instanceof Element ? event.target.closest("a[data-admin-view]") : null;
+        if (!link || !adminWorkspaceNav.contains(link)) return;
+
+        event.preventDefault();
+        if (window.location.hash !== link.hash) window.history.pushState(null, "", link.hash);
+        activateAdminView(link.dataset.adminView, true);
     });
+
+    window.addEventListener("popstate", () => {
+        const activeLink = adminNavLinks.find(link => link.hash === window.location.hash);
+        activateAdminView(activeLink?.dataset.adminView || "overview");
+    });
+
+    const initialLink = adminNavLinks.find(link => link.hash === window.location.hash);
+    const errorView = adminViews.find(view => view.classList.contains("admin-account-errors"));
+    activateAdminView(errorView ? "create-account" : initialLink?.dataset.adminView || "overview");
+}
+
+document.querySelector(".admin-sidebar")?.addEventListener("click", event => {
+    const link = event.target instanceof Element ? event.target.closest("a") : null;
+    if (!link || link.hasAttribute("data-admin-view") || event.defaultPrevented
+        || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+        return;
+    }
+    sessionStorage.setItem("admin-dashboard-navigation", "true");
+});
+
+document.querySelectorAll(".delete-account-form").forEach(form => {
+    form.addEventListener("submit", event => {
+        const email = form.dataset.accountEmail;
+        if (!window.confirm(`Permanently delete the account ${email}? This action cannot be undone.`)) {
+            event.preventDefault();
+        }
+    });
+});
 </script>
 </body>
 </html>

@@ -3,6 +3,9 @@ package com.resqpaw.web;
 import com.resqpaw.account.AccountService;
 import com.resqpaw.account.AccountRole;
 import com.resqpaw.account.AccountRegistrationForm;
+import com.resqpaw.account.AccountNameForm;
+import com.resqpaw.account.AccountProfileForm;
+import com.resqpaw.account.AccountProfileForm;
 import com.resqpaw.operations.AdoptionStatus;
 import com.resqpaw.operations.AdoptionStage;
 import com.resqpaw.operations.AdoptionType;
@@ -15,6 +18,8 @@ import com.resqpaw.operations.IncidentStatus;
 import com.resqpaw.operations.LostFoundPet;
 import com.resqpaw.operations.LostFoundStatus;
 import com.resqpaw.operations.OperationsService;
+import com.resqpaw.operations.ShelterAnimal;
+import com.resqpaw.operations.ShelterCareType;
 import com.resqpaw.operations.ShelterStatus;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
@@ -56,8 +61,19 @@ public class OperationsController {
     }
 
     @GetMapping("/responder/dashboard")
-    public String responderDashboard(@AuthenticationPrincipal UserDetails userDetails, Model model) {
-        model.addAttribute("currentAccount", accountService.findByEmail(userDetails.getUsername()));
+    public String responderDashboard(
+            @RequestParam(defaultValue = "false") boolean editProfile,
+            @AuthenticationPrincipal UserDetails userDetails,
+            Model model) {
+        var currentAccount = accountService.findByEmail(userDetails.getUsername());
+        model.addAttribute("currentAccount", currentAccount);
+        model.addAttribute("profileEditMode", editProfile);
+        if (!model.containsAttribute("profileForm")) {
+            AccountProfileForm profileForm = new AccountProfileForm();
+            profileForm.setName(currentAccount.getName());
+            profileForm.setEmail(currentAccount.getEmail());
+            model.addAttribute("profileForm", profileForm);
+        }
         model.addAttribute("deployments", operationsService.responderDeployments(userDetails.getUsername()));
         var queue = operationsService.responderQueue();
         model.addAttribute("queuePosition", queue.stream()
@@ -169,14 +185,48 @@ public class OperationsController {
 
     @GetMapping("/shelter/dashboard")
     public String shelterDashboard(
+            @RequestParam(defaultValue = "false") boolean editProfile,
             @AuthenticationPrincipal UserDetails userDetails,
             Model model) {
         var currentAccount = accountService.findByEmail(userDetails.getUsername());
+        List<ShelterAnimal> animals = operationsService.shelterAnimalsForShelter(currentAccount.getId());
         model.addAttribute("currentAccount", currentAccount);
-        model.addAttribute("animals", operationsService.allShelterAnimals());
-        model.addAttribute("applications", operationsService.allApplications());
+        model.addAttribute("profileEditMode", editProfile);
+        if (!model.containsAttribute("profileForm")) {
+            AccountProfileForm profileForm = new AccountProfileForm();
+            profileForm.setName(currentAccount.getName());
+            profileForm.setEmail(currentAccount.getEmail());
+            model.addAttribute("profileForm", profileForm);
+        }
+        model.addAttribute("animals", animals);
+        model.addAttribute("unassignedAnimals", operationsService.unassignedShelterAnimals());
+        model.addAttribute("careLogsByAnimal", operationsService.shelterCareLogs(
+                animals.stream().map(ShelterAnimal::getId).toList()));
+        model.addAttribute("applications", operationsService.shelterApplications(currentAccount.getId()));
         model.addAttribute("occupancy", operationsService.shelterOccupancy(currentAccount.getId()));
         model.addAttribute("capacity", operationsService.shelterCapacity(currentAccount.getId()));
+        model.addAttribute("availableCount", animals.stream()
+                .filter(ShelterAnimal::isAvailable)
+                .filter(animal -> !animal.isInQuarantine() && !animal.isOnLegalHold())
+                .count());
+        model.addAttribute("quarantineCount", animals.stream().filter(ShelterAnimal::isInQuarantine).count());
+        model.addAttribute("legalHoldCount", animals.stream().filter(ShelterAnimal::isOnLegalHold).count());
+        model.addAttribute("adoptedCount", animals.stream()
+                .filter(animal -> animal.getStatus() == ShelterStatus.ADOPTED).count());
+        model.addAttribute("fosteredCount", animals.stream()
+                .filter(animal -> animal.getStatus() == ShelterStatus.FOSTERED).count());
+        model.addAttribute("reclaimedCount", animals.stream()
+                .filter(animal -> animal.getStatus() == ShelterStatus.RECLAIMED).count());
+        model.addAttribute("transferredCount", animals.stream()
+                .filter(animal -> animal.getStatus() == ShelterStatus.TRANSFERRED).count());
+        model.addAttribute("releasedCount", animals.stream()
+                .filter(animal -> animal.getStatus() == ShelterStatus.RELEASED).count());
+        model.addAttribute("averageLengthOfStay", Math.round(animals.stream()
+                .filter(animal -> animal.getStatus() == ShelterStatus.IN_CARE)
+                .mapToLong(ShelterAnimal::getLengthOfStayDays)
+                .average()
+                .orElse(0)));
+        model.addAttribute("shelterCareTypes", ShelterCareType.values());
         model.addAttribute("today", LocalDate.now());
         model.addAttribute("compatibilityOptions", AnimalCompatibility.values());
         model.addAttribute("shelterStatuses", ShelterStatus.values());
@@ -195,15 +245,51 @@ public class OperationsController {
             @RequestParam(required = false) String breed,
             @RequestParam(required = false) String ageGroup,
             @RequestParam(required = false) String size,
+            @RequestParam(required = false) String microchipId,
+            @RequestParam(required = false) String intakeNotes,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate legalHoldUntil,
+            @RequestParam(required = false) String currentLocation,
+            @RequestParam(required = false) String assignedCaregiver,
+            @RequestParam(required = false) MultipartFile intakePhoto,
             @RequestParam(defaultValue = "false") boolean available,
             @AuthenticationPrincipal UserDetails userDetails,
-            RedirectAttributes redirectAttributes) {
+            RedirectAttributes redirectAttributes) throws IOException {
         try {
             operationsService.intakeAnimal(
                     name, species, source, intakeDate, quarantineUntil, vaccinationHistory,
                     compatibilityTags, available, breed, ageGroup, size,
-                    accountService.findByEmail(userDetails.getUsername()).getId());
+                    accountService.findByEmail(userDetails.getUsername()).getId(),
+                    microchipId, intakeNotes, legalHoldUntil, currentLocation, assignedCaregiver, intakePhoto);
             redirectAttributes.addFlashAttribute("successMessage", "Animal intake recorded.");
+        } catch (IllegalArgumentException | IOException exception) {
+            redirectAttributes.addFlashAttribute("errorMessage", exception.getMessage());
+        }
+        return "redirect:/shelter/dashboard";
+    }
+
+    @GetMapping("/shelter/animals/{id}/photo")
+    public ResponseEntity<byte[]> shelterAnimalPhoto(
+            @PathVariable Long id,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        var animal = operationsService.shelterAnimalPhoto(
+                id, accountService.findByEmail(userDetails.getUsername()).getId());
+        return mediaResponse(animal.getIntakePhotoData(), animal.getIntakePhotoContentType());
+    }
+
+    @PostMapping("/shelter/animals/{id}/care")
+    public String recordShelterCare(
+            @PathVariable Long id,
+            @RequestParam ShelterCareType type,
+            @RequestParam String notes,
+            @RequestParam(required = false) String currentLocation,
+            @RequestParam(required = false) String assignedCaregiver,
+            @AuthenticationPrincipal UserDetails userDetails,
+            RedirectAttributes redirectAttributes) {
+        try {
+            operationsService.addShelterCareLog(
+                    id, accountService.findByEmail(userDetails.getUsername()).getId(),
+                    userDetails.getUsername(), type, notes, currentLocation, assignedCaregiver);
+            redirectAttributes.addFlashAttribute("successMessage", "Care activity recorded.");
         } catch (IllegalArgumentException exception) {
             redirectAttributes.addFlashAttribute("errorMessage", exception.getMessage());
         }
@@ -230,10 +316,15 @@ public class OperationsController {
             @PathVariable Long id,
             @RequestParam(required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate quarantineUntil,
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate legalHoldUntil,
             @RequestParam(defaultValue = "") String vaccinationHistory,
+            @AuthenticationPrincipal UserDetails userDetails,
             RedirectAttributes redirectAttributes) {
         try {
-            operationsService.updateMedicalRecord(id, quarantineUntil, vaccinationHistory);
+            operationsService.updateMedicalRecord(
+                    id, accountService.findByEmail(userDetails.getUsername()).getId(),
+                    userDetails.getUsername(), quarantineUntil, legalHoldUntil, vaccinationHistory);
             redirectAttributes.addFlashAttribute("successMessage", "Medical record updated.");
         } catch (IllegalArgumentException exception) {
             redirectAttributes.addFlashAttribute("errorMessage", exception.getMessage());
@@ -245,9 +336,11 @@ public class OperationsController {
     public String updateAvailability(
             @PathVariable Long id,
             @RequestParam boolean available,
+            @AuthenticationPrincipal UserDetails userDetails,
             RedirectAttributes redirectAttributes) {
         try {
-            operationsService.updateAnimalAvailability(id, available);
+            operationsService.updateAnimalAvailability(
+                    id, accountService.findByEmail(userDetails.getUsername()).getId(), available);
             redirectAttributes.addFlashAttribute("successMessage", "Adoption availability updated.");
         } catch (IllegalArgumentException exception) {
             redirectAttributes.addFlashAttribute("errorMessage", exception.getMessage());
@@ -259,9 +352,13 @@ public class OperationsController {
     public String updateShelterStatus(
             @PathVariable Long id,
             @RequestParam ShelterStatus status,
+            @RequestParam(required = false) String outcomeNote,
+            @AuthenticationPrincipal UserDetails userDetails,
             RedirectAttributes redirectAttributes) {
         try {
-            operationsService.updateShelterStatus(id, status);
+            operationsService.updateShelterStatus(
+                    id, accountService.findByEmail(userDetails.getUsername()).getId(),
+                    userDetails.getUsername(), status, outcomeNote);
             redirectAttributes.addFlashAttribute("successMessage", "Shelter placement status updated.");
         } catch (IllegalArgumentException exception) {
             redirectAttributes.addFlashAttribute("errorMessage", exception.getMessage());
@@ -274,15 +371,21 @@ public class OperationsController {
             @PathVariable Long id,
             @RequestParam(required = false) AdoptionStage stage,
             @RequestParam(required = false) AdoptionStatus status,
+            @RequestParam(required = false) String placementAgreementReference,
             @RequestParam(required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime meetGreetAt,
             @RequestParam(required = false) String meetGreetFormat,
+            @AuthenticationPrincipal UserDetails userDetails,
             RedirectAttributes redirectAttributes) {
         try {
+            Long shelterAccountId = accountService.findByEmail(userDetails.getUsername()).getId();
             if (stage != null) {
-                operationsService.updateAdoptionStatus(id, stage, meetGreetAt, meetGreetFormat);
+                operationsService.updateAdoptionStatus(
+                        id, shelterAccountId, stage, meetGreetAt, meetGreetFormat,
+                        placementAgreementReference, userDetails.getUsername());
             } else if (status != null) {
-                operationsService.updateAdoptionStatus(id, status);
+                operationsService.updateAdoptionStatus(
+                        id, shelterAccountId, userDetails.getUsername(), status, placementAgreementReference);
             } else {
                 throw new IllegalArgumentException("Choose an application status.");
             }
@@ -297,9 +400,18 @@ public class OperationsController {
     public String partnerDashboard(
             @PathVariable String page,
             @AuthenticationPrincipal UserDetails userDetails,
+            @RequestParam(defaultValue = "false") boolean editProfile,
             Model model) {
         model.addAttribute("currentPage", page);
-        model.addAttribute("currentAccount", accountService.findByEmail(userDetails.getUsername()));
+        var currentAccount = accountService.findByEmail(userDetails.getUsername());
+        model.addAttribute("currentAccount", currentAccount);
+        boolean profileEditMode = editProfile && "dashboard".equals(page);
+        model.addAttribute("profileEditMode", profileEditMode);
+        if (profileEditMode) {
+            AccountNameForm form = new AccountNameForm();
+            form.setName(currentAccount.getName());
+            model.addAttribute("accountNameForm", form);
+        }
         model.addAttribute("shelters", operationsService.shelterCapacitySummaries());
         model.addAttribute("unassignedShelterOccupancy", operationsService.unassignedShelterOccupancy());
         model.addAttribute("programs", operationsService.allPartnerPrograms());
@@ -716,6 +828,7 @@ public class OperationsController {
             populateAdminDashboard(model, admin);
             model.addAttribute("staffAccountForm", form);
             model.addAttribute("staffAccountRole", role);
+            model.addAttribute("staffAccountFormErrors", true);
             return "admin-dashboard";
         }
         try {
@@ -727,12 +840,14 @@ public class OperationsController {
             populateAdminDashboard(model, admin);
             model.addAttribute("staffAccountForm", form);
             model.addAttribute("staffAccountRole", role);
+            model.addAttribute("staffAccountFormErrors", true);
             return "admin-dashboard";
         } catch (IllegalArgumentException exception) {
             bindingResult.reject("role", exception.getMessage());
             populateAdminDashboard(model, admin);
             model.addAttribute("staffAccountForm", form);
             model.addAttribute("staffAccountRole", role);
+            model.addAttribute("staffAccountFormErrors", true);
             return "admin-dashboard";
         }
     }
@@ -740,6 +855,7 @@ public class OperationsController {
     private void populateAdminDashboard(Model model, UserDetails admin) {
         adminDashboardService.populate(model);
         model.addAttribute("currentAccount", accountService.findByEmail(admin.getUsername()));
+        model.addAttribute("profileEditMode", false);
     }
 
     private ResponseEntity<byte[]> reportPhoto(com.resqpaw.operations.IncidentReport report) {

@@ -54,6 +54,9 @@ public class AdoptionApplication {
     @Column(name = "meet_greet_format", length = 16)
     private String meetGreetFormat;
 
+    @Column(name = "placement_agreement_reference", length = 120)
+    private String placementAgreementReference;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 32)
     private AdoptionStatus status = AdoptionStatus.SUBMITTED;
@@ -124,6 +127,7 @@ public class AdoptionApplication {
     public String getPetExperience() { return petExperience; }
     public LocalDateTime getMeetGreetAt() { return meetGreetAt; }
     public String getMeetGreetFormat() { return meetGreetFormat; }
+    public String getPlacementAgreementReference() { return placementAgreementReference; }
     public List<AdoptionStatusEvent> getStatusHistory() { return statusHistory; }
 
     public AdoptionStatus getStatus() {
@@ -147,6 +151,10 @@ public class AdoptionApplication {
     }
 
     public void updateStage(AdoptionStage stage) {
+        updateStage(stage, null);
+    }
+
+    public void updateStage(AdoptionStage stage, String placementAgreementReference) {
         this.stage = stage;
         this.status = switch (stage) {
             case SUBMITTED -> AdoptionStatus.SUBMITTED;
@@ -154,6 +162,9 @@ public class AdoptionApplication {
             case APPROVED -> AdoptionStatus.APPROVED;
             case DECLINED -> AdoptionStatus.DECLINED;
         };
+        if (stage == AdoptionStage.APPROVED) {
+            this.placementAgreementReference = placementAgreementReference;
+        }
     }
 
     public void scheduleMeetAndGreet(LocalDateTime meetGreetAt, String meetGreetFormat) {

@@ -1,6 +1,7 @@
 package com.resqpaw.web;
 
 import com.resqpaw.account.Account;
+import com.resqpaw.account.AccountProfileForm;
 import com.resqpaw.account.AccountProfilePictureRepository;
 import com.resqpaw.account.AccountRepository;
 import com.resqpaw.account.AccountRole;
@@ -27,10 +28,13 @@ import com.resqpaw.operations.OperationsService;
 import com.resqpaw.operations.RoleAuditLogRepository;
 import com.resqpaw.operations.ShelterAnimal;
 import com.resqpaw.operations.ShelterAnimalRepository;
+import com.resqpaw.operations.ShelterCareLogRepository;
 import com.resqpaw.operations.AdoptionApplicationRepository;
 import com.resqpaw.operations.AdoptionApplication;
 import com.resqpaw.operations.ShelterStatus;
 import com.resqpaw.operations.AdoptionStatus;
+import com.resqpaw.operations.AdoptionType;
+import com.resqpaw.operations.ShelterCareType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -99,6 +103,9 @@ class RoleDashboardIntegrationTest {
     private ShelterAnimalRepository animalRepository;
 
     @Autowired
+    private ShelterCareLogRepository shelterCareLogRepository;
+
+    @Autowired
     private PartnerProgramRepository programRepository;
 
     @Autowired
@@ -130,6 +137,7 @@ class RoleDashboardIntegrationTest {
         sharedAidListingRepository.deleteAll();
         programRepository.deleteAll();
         adoptionRepository.deleteAll();
+        shelterCareLogRepository.deleteAll();
         forumPostRepository.deleteAll();
         lostFoundPetRepository.deleteAll();
         animalRepository.deleteAll();
@@ -149,24 +157,55 @@ class RoleDashboardIntegrationTest {
     }
 
     @Test
+    void homePageDisplaysFullScreenWelcomeSplash() throws Exception {
+        mockMvc.perform(get("/"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("index"))
+                .andExpect(content().string(containsString("class=\"system-welcome-splash\"")))
+                .andExpect(content().string(containsString("class=\"system-welcome-logo\"")))
+                .andExpect(content().string(containsString("WELCOME TO")));
+    }
+
+    @Test
     void eachRoleCanRenderItsOwnDashboard() throws Exception {
         mockMvc.perform(get("/user/dashboard").with(user("citizen@example.com").roles("USER")))
                 .andExpect(status().isOk())
                 .andExpect(view().name("user-dashboard"))
                 .andExpect(content().string(containsString("account-avatar")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(
+                        containsString("account-profile-controls"))))
                 .andExpect(content().string(containsString(
                         "class=\"dashboard-home-link button button-small button-outline\" href=\"/\">Home</a>")))
-                .andExpect(content().string(containsString("Report an incident")))
-                .andExpect(content().string(containsString("Lost &amp; found pets")))
-                .andExpect(content().string(containsString("/user/profile")))
+                .andExpect(content().string(containsString("class=\"partner-sidebar citizen-sidebar\"")))
+                .andExpect(content().string(containsString("Community workspace")))
+                .andExpect(content().string(containsString("Overview")))
+                .andExpect(content().string(containsString("Incident reports")))
+                .andExpect(content().string(containsString("Lost &amp; found")))
+                .andExpect(content().string(containsString(
+                        "href=\"/user/dashboard?editProfile=true\"")))
                 .andExpect(content().string(org.hamcrest.Matchers.not(
-                        containsString("citizen-page-nav"))))
+                        containsString("<strong>Your profile</strong>"))))
                 .andExpect(content().string(org.hamcrest.Matchers.not(
                         containsString("id=\"incident-report-form\""))))
                 .andExpect(content().string(org.hamcrest.Matchers.not(
                         containsString("Make a difference for a paw in need."))))
-                .andExpect(content().string(containsString("How can we help today?")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(
+                        containsString("citizen-action-card"))))
+                .andExpect(content().string(org.hamcrest.Matchers.not(
+                        containsString("How can we help today?"))))
                 .andExpect(content().string(containsString("Animal safety reminder")));
+        mockMvc.perform(get("/user/dashboard")
+                        .param("editProfile", "true")
+                        .with(user("citizen@example.com").roles("USER")))
+                .andExpect(status().isOk())
+                .andExpect(view().name("user-dashboard"))
+                .andExpect(content().string(containsString("partner-profile-editor")))
+                .andExpect(content().string(containsString("citizen-profile-picture-dialog")))
+                .andExpect(content().string(containsString("name=\"returnToUserDashboard\" value=\"true\"")))
+                .andExpect(content().string(containsString("View profile photo")))
+                .andExpect(content().string(containsString("Back to edit profile")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(
+                        containsString("citizen-sidebar-profile"))));
         mockMvc.perform(get("/user/incidents").with(user("citizen@example.com").roles("USER")))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Your current location has not been shared.")))
@@ -189,25 +228,213 @@ class RoleDashboardIntegrationTest {
                 .andExpect(content().string(containsString("account-avatar")))
                 .andExpect(content().string(containsString(
                         "class=\"dashboard-home-link button button-small button-outline\" href=\"/\">Home</a>")))
-                .andExpect(content().string(containsString("/account/profile")))
+                .andExpect(content().string(containsString(
+                        "href=\"/responder/dashboard?editProfile=true\"")))
                 .andExpect(content().string(containsString("Deployment requests")))
-                .andExpect(content().string(containsString("Your queue position")));
+                .andExpect(content().string(containsString("Your queue position")))
+                .andExpect(content().string(containsString("citizen-dashboard-transitions.css")))
+                .andExpect(content().string(containsString("data-responder-view-panel=\"overview\"")))
+                .andExpect(content().string(containsString("data-responder-view=\"requests\"")));
+        mockMvc.perform(get("/responder/dashboard")
+                        .param("editProfile", "true")
+                        .with(user("responder@example.com").roles("RESPONDER")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("partner-profile-editor")))
+                .andExpect(content().string(containsString("citizen-profile-form")))
+                .andExpect(content().string(containsString("responder-profile-picture-dialog")))
+                .andExpect(content().string(containsString("action=\"/responder/profile\"")))
+                .andExpect(content().string(containsString("action=\"/account/profile-picture\"")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(
+                        containsString("citizen-sidebar-profile"))));
         mockMvc.perform(get("/shelter/dashboard").with(user("shelter@example.com").roles("SHELTER_ADMIN")))
                 .andExpect(status().isOk())
                 .andExpect(view().name("shelter-dashboard"))
                 .andExpect(content().string(containsString("account-avatar")))
                 .andExpect(content().string(containsString(
-                        "class=\"dashboard-home-link button button-small button-outline\" href=\"/\">Home</a>")));
+                        "class=\"dashboard-home-link button button-small button-outline\" href=\"/\">Home</a>")))
+                .andExpect(content().string(containsString(
+                        "href=\"/shelter/dashboard?editProfile=true\"")))
+                .andExpect(content().string(containsString("data-shelter-view-panel=\"overview\"")))
+                .andExpect(content().string(containsString("data-shelter-view=\"inventory\"")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(
+                        containsString("Record shelter intake"))))
+                .andExpect(content().string(org.hamcrest.Matchers.not(
+                        containsString("action=\"/shelter/intake\""))))
+                .andExpect(content().string(org.hamcrest.Matchers.not(
+                        containsString("data-shelter-view=\"intake\""))));
+        mockMvc.perform(get("/shelter/dashboard")
+                        .param("editProfile", "true")
+                        .with(user("shelter@example.com").roles("SHELTER_ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(view().name("shelter-dashboard"))
+                .andExpect(content().string(containsString("partner-profile-editor")))
+                .andExpect(content().string(containsString("citizen-profile-form")))
+                .andExpect(content().string(containsString("shelter-profile-picture-dialog")))
+                .andExpect(content().string(containsString("action=\"/shelter/profile\"")))
+                .andExpect(content().string(containsString("action=\"/account/profile-picture\"")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(
+                        containsString("citizen-sidebar-profile"))));
         mockMvc.perform(get("/partner/dashboard").with(user("partner@example.com").roles("PARTNER_ORG")))
                 .andExpect(status().isOk())
                 .andExpect(view().name("partner-dashboard"))
                 .andExpect(content().string(containsString("account-avatar")))
+                .andExpect(content().string(containsString("Partner")))
+                .andExpect(content().string(containsString("partner@example.com")))
+                .andExpect(content().string(containsString(
+                        "href=\"/partner/dashboard?editProfile=true\"")))
+                .andExpect(content().string(containsString("Edit profile")))
                 .andExpect(content().string(containsString(
                         "class=\"dashboard-home-link button button-small button-outline\" href=\"/\">Home</a>")));
+        mockMvc.perform(get("/account/profile").with(user("partner@example.com").roles("PARTNER_ORG")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Update your")))
+                .andExpect(content().string(containsString("Save name")));
+    }
+
+    @Test
+    void shelterCanUpdateItsProfileFromTheDashboard() throws Exception {
+        mockMvc.perform(post("/shelter/profile")
+                        .with(user("shelter@example.com").roles("SHELTER_ADMIN"))
+                        .with(csrf())
+                        .param("name", "Updated Shelter")
+                        .param("email", "shelter@example.com")
+                        .param("currentPassword", "a-strong-user-password")
+                        .param("returnToShelterDashboard", "true"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/shelter/dashboard?editProfile=true"))
+                        .andExpect(result -> assertThat(result.getFlashMap().get("successMessage"))
+                                .isEqualTo("Your profile was updated."));
+
+        assertThat(accountRepository.findByEmail("shelter@example.com").orElseThrow().getName())
+                .isEqualTo("Updated Shelter");
+    }
+
+    @Test
+    void responderCanUpdateItsProfileFromTheDashboard() throws Exception {
+        mockMvc.perform(post("/responder/profile")
+                        .with(user("responder@example.com").roles("RESPONDER"))
+                        .with(csrf())
+                        .param("name", "Updated Responder")
+                        .param("email", "responder@example.com")
+                        .param("currentPassword", "a-strong-user-password")
+                        .param("returnToResponderDashboard", "true"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/responder/dashboard?editProfile=true"))
+                .andExpect(result -> assertThat(result.getFlashMap().get("successMessage"))
+                        .isEqualTo("Your profile was updated."));
+
+        assertThat(accountRepository.findByEmail("responder@example.com").orElseThrow().getName())
+                .isEqualTo("Updated Responder");
+    }
+
+    @Test
+    void invalidShelterProfileUpdateKeepsEditorOpenWithoutFlashingPasswords() throws Exception {
+        MvcResult updateResult = mockMvc.perform(post("/shelter/profile")
+                        .with(user("shelter@example.com").roles("SHELTER_ADMIN"))
+                        .with(csrf())
+                        .param("name", "Shelter")
+                        .param("email", "shelter@example.com")
+                        .param("currentPassword", "incorrect-password")
+                        .param("newPassword", "new-strong-password")
+                        .param("returnToShelterDashboard", "true"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/shelter/dashboard?editProfile=true"))
+                .andReturn();
+
+        AccountProfileForm profileForm = (AccountProfileForm) updateResult.getFlashMap().get("profileForm");
+        assertThat(profileForm.getCurrentPassword()).isEmpty();
+        assertThat(profileForm.getNewPassword()).isEmpty();
+        assertThat(updateResult.getFlashMap().get(
+                "org.springframework.validation.BindingResult.profileForm")).isNotNull();
+
+        mockMvc.perform(get("/shelter/dashboard")
+                        .param("editProfile", "true")
+                        .flashAttrs(updateResult.getFlashMap())
+                        .with(user("shelter@example.com").roles("SHELTER_ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(view().name("shelter-dashboard"))
+                .andExpect(content().string(containsString("Your current password is incorrect.")));
+    }
+
+    @Test
+    void citizenOverviewShowsOnlyTheirIncidentReportCounts() throws Exception {
+        incidentRepository.save(new IncidentReport(
+                "citizen@example.com", "Citizen", "Active report", 14.5, 120.9, null, null));
+        IncidentReport resolved = new IncidentReport(
+                "citizen@example.com", "Citizen", "Resolved report", 14.6, 121.0, null, null);
+        resolved.updateStatus(IncidentStatus.RESOLVED);
+        incidentRepository.save(resolved);
+        incidentRepository.save(new IncidentReport(
+                "another@example.com", "Another resident", "Other report", 14.7, 121.1, null, null));
+
+        String dashboard = mockMvc.perform(get("/user/dashboard")
+                        .with(user("citizen@example.com").roles("USER")))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        assertThat(dashboard)
+                .contains("Incident reports submitted", "Reports in progress", "Resolved reports");
+        assertThat(dashboard.matches(
+                "(?s).*<span>Incident reports submitted</span>\\s*<strong>2</strong>.*")).isTrue();
+        assertThat(dashboard.matches(
+                "(?s).*<span>Reports in progress</span>\\s*<strong>1</strong>.*")).isTrue();
+        assertThat(dashboard.matches(
+                "(?s).*<span>Resolved reports</span>\\s*<strong>1</strong>.*")).isTrue();
+    }
+
+    @Test
+    void welfareProfileCanBeEditedWithoutLeavingTheDashboard() throws Exception {
+        mockMvc.perform(get("/partner/dashboard")
+                        .param("editProfile", "true")
+                        .with(user("partner@example.com").roles("PARTNER_ORG")))
+                .andExpect(status().isOk())
+                .andExpect(view().name("partner-dashboard"))
+                .andExpect(content().string(containsString("partner-profile-editor")))
+                .andExpect(content().string(containsString("name=\"returnToPartnerDashboard\" value=\"true\"")))
+                .andExpect(content().string(containsString("View profile photo")))
+                .andExpect(content().string(containsString("Back to edit profile")))
+                .andExpect(content().string(containsString("partner-profile-picture-expanded")))
+                .andExpect(content().string(containsString("partner-profile-picture-dialog")))
+                .andExpect(content().string(containsString("showModal()")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(
+                        containsString("target=\"_blank\""))))
+                .andExpect(content().string(org.hamcrest.Matchers.not(
+                        containsString("partner-sidebar-profile"))));
+
+        var invalidProfileUpdate = mockMvc.perform(post("/account/profile")
+                        .with(user("partner@example.com").roles("PARTNER_ORG"))
+                        .with(csrf())
+                        .param("name", "Updated Partner Name")
+                        .param("currentPassword", "incorrect-password")
+                        .param("returnToPartnerDashboard", "true"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/partner/dashboard?editProfile=true"))
+                .andReturn();
+        assertThat(invalidProfileUpdate.getFlashMap().get("errorMessage"))
+                .isEqualTo("Your current password is incorrect.");
+        assertThat(invalidProfileUpdate.getFlashMap().get("profileEditName"))
+                .isEqualTo("Updated Partner Name");
+
+        mockMvc.perform(post("/account/profile")
+                        .with(user("partner@example.com").roles("PARTNER_ORG"))
+                        .with(csrf())
+                        .param("name", "Updated Partner Name")
+                        .param("currentPassword", "a-strong-user-password")
+                        .param("returnToPartnerDashboard", "true"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/partner/dashboard?editProfile=true"));
+        assertThat(accountRepository.findByEmail("partner@example.com").orElseThrow().getName())
+                .isEqualTo("Updated Partner Name");
         mockMvc.perform(get("/admin/dashboard").with(user("admin@example.com").roles("SUPERADMIN")))
                 .andExpect(status().isOk())
                 .andExpect(view().name("admin-dashboard"))
                 .andExpect(content().string(containsString("account-avatar")))
+                .andExpect(content().string(containsString("citizen-dashboard-page admin-dashboard-page")))
+                .andExpect(content().string(containsString("admin-workspace-nav")))
+                .andExpect(content().string(containsString("data-admin-view-panel=\"overview\"")))
+                .andExpect(content().string(containsString("Accounts and role assignments")))
                 .andExpect(content().string(containsString(
                         "class=\"dashboard-home-link button button-small button-outline\" href=\"/\">Home</a>")))
                 .andExpect(content().string(containsString(
@@ -453,7 +680,12 @@ class RoleDashboardIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString(reports.get(0).getReferenceNumber())))
                 .andExpect(content().string(containsString(reports.get(1).getReferenceNumber())))
-                .andExpect(content().string(containsString("<th>Reference</th><th>Reported</th>")));
+                .andExpect(content().string(containsString(
+                        "<th scope=\"col\">No.</th><th scope=\"col\">Reference</th><th scope=\"col\">Reported</th>")))
+                .andExpect(content().string(containsString("citizen-incident-table-wrap")))
+                .andExpect(content().string(containsString("data-label=\"No.\"")))
+                .andExpect(content().string(containsString("data-label=\"No.\">1</td>")))
+                .andExpect(content().string(containsString("data-label=\"No.\">2</td>")));
     }
 
     @Test
@@ -513,6 +745,7 @@ class RoleDashboardIntegrationTest {
                 "Preference Match", "Dog", "Rescue", LocalDate.now(), null, "",
                 List.of(AnimalCompatibility.ACTIVE_HOME), true);
         match.updateAdoptionDetails("Labrador", "ADULT", "MEDIUM");
+        match.assignToShelter(accountRepository.findByEmail("shelter@example.com").orElseThrow().getId());
         animalRepository.save(match);
         ShelterAnimal other = new ShelterAnimal(
                 "Other Companion", "Cat", "Rescue", LocalDate.now(), null, "", List.of(), true);
@@ -754,11 +987,39 @@ class RoleDashboardIntegrationTest {
         assertThat(responderQueueRepository.findAllByOrderByQueuePositionAsc())
                 .extracting(ResponderQueueEntry::getResponderEmail)
                 .containsExactly("responder-two@example.com", "responder@example.com");
+        mockMvc.perform(get("/responder/dashboard")
+                        .with(user("responder-two@example.com").roles("RESPONDER")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Required reason for declining")))
+                .andExpect(content().string(containsString(
+                        "confirm('Are you sure you want to decline this deployment?')")));
+
+        var emptyDecline = mockMvc.perform(post("/responder/deployments/{id}/decline", secondDeployment.getId())
+                        .with(user("responder-two@example.com").roles("RESPONDER")).with(csrf())
+                        .param("note", "   "))
+                .andExpect(status().is3xxRedirection())
+                .andReturn();
+        assertThat(emptyDecline.getFlashMap().get("errorMessage"))
+                .isEqualTo("Please provide a reason for declining this deployment.");
+        assertThat(incidentDeploymentRepository.findById(secondDeployment.getId()).orElseThrow().getStatus())
+                .isEqualTo(IncidentDeploymentStatus.AWAITING_RESPONSE);
+        assertThat(responderQueueRepository.findAllByOrderByQueuePositionAsc())
+                .extracting(ResponderQueueEntry::getResponderEmail)
+                .containsExactly("responder-two@example.com", "responder@example.com");
 
         mockMvc.perform(post("/responder/deployments/{id}/decline", secondDeployment.getId())
                         .with(user("responder-two@example.com").roles("RESPONDER")).with(csrf())
-                        .param("note", "Outside my available area."))
+                        .param("note", "  Outside my available area.  "))
                 .andExpect(status().is3xxRedirection());
+        IncidentDeployment declinedDeployment = incidentDeploymentRepository.findById(secondDeployment.getId())
+                .orElseThrow();
+        assertThat(declinedDeployment.getStatus()).isEqualTo(IncidentDeploymentStatus.DECLINED);
+        assertThat(declinedDeployment.getResponseNote()).isEqualTo("Outside my available area.");
+        mockMvc.perform(get("/responder/dashboard")
+                        .with(user("responder-two@example.com").roles("RESPONDER")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("<th>Reason for declining</th>")))
+                .andExpect(content().string(containsString("Outside my available area.")));
         assertThat(incidentRepository.findById(secondReport.getId()).orElseThrow().getStatus())
                 .isEqualTo(IncidentStatus.PENDING);
         assertThat(responderQueueRepository.findAllByOrderByQueuePositionAsc())
@@ -846,6 +1107,155 @@ class RoleDashboardIntegrationTest {
     }
 
     @Test
+    void shelterIntakeCapturesIdentityLegalHoldCustodyAndPhoto() throws Exception {
+        MockMultipartFile intakePhoto = new MockMultipartFile(
+                "intakePhoto", "intake.jpg", "image/jpeg", new byte[]{1, 2, 3});
+        mockMvc.perform(multipart("/shelter/intake")
+                        .file(intakePhoto)
+                        .with(user("shelter@example.com").roles("SHELTER_ADMIN"))
+                        .with(csrf())
+                        .param("name", "Miso")
+                        .param("species", "Cat")
+                        .param("source", "Found near the river")
+                        .param("intakeDate", LocalDate.now().toString())
+                        .param("vaccinationHistory", "Initial veterinary exam")
+                        .param("microchipId", "chip-123")
+                        .param("intakeNotes", "Found with a blue collar; owner contacted.")
+                        .param("legalHoldUntil", LocalDate.now().plusDays(3).toString())
+                        .param("currentLocation", "Isolation kennel 2")
+                        .param("assignedCaregiver", "A. Santos"))
+                .andExpect(status().is3xxRedirection());
+
+        ShelterAnimal animal = animalRepository.findAll().get(0);
+        assertThat(animal.getAnimalReference()).isEqualTo("RQP-" + animal.getId());
+        assertThat(animal.getMicrochipId()).isEqualTo("CHIP-123");
+        assertThat(animal.getIntakeNotes()).contains("owner contacted");
+        assertThat(animal.getLegalHoldUntil()).isEqualTo(LocalDate.now().plusDays(3));
+        assertThat(animal.getCurrentLocation()).isEqualTo("Isolation kennel 2");
+        assertThat(animal.getAssignedCaregiver()).isEqualTo("A. Santos");
+        assertThat(animal.getIntakePhotoData()).containsExactly(1, 2, 3);
+
+        mockMvc.perform(get("/shelter/animals/{id}/photo", animal.getId())
+                        .with(user("shelter@example.com").roles("SHELTER_ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType("image/jpeg"))
+                .andExpect(content().bytes(new byte[]{1, 2, 3}));
+
+        var duplicateResult = mockMvc.perform(post("/shelter/intake")
+                        .with(user("shelter@example.com").roles("SHELTER_ADMIN"))
+                        .with(csrf())
+                        .param("name", "Another cat")
+                        .param("species", "Cat")
+                        .param("source", "Found")
+                        .param("intakeDate", LocalDate.now().toString())
+                        .param("microchipId", "chip-123"))
+                .andExpect(status().is3xxRedirection())
+                .andReturn();
+        assertThat(duplicateResult.getFlashMap().get("errorMessage"))
+                .isEqualTo("Enter a unique microchip ID of 64 characters or fewer.");
+        assertThat(animalRepository.count()).isEqualTo(1);
+
+        var listingResult = mockMvc.perform(post("/shelter/animals/{id}/availability", animal.getId())
+                        .with(user("shelter@example.com").roles("SHELTER_ADMIN"))
+                        .with(csrf())
+                        .param("available", "true"))
+                .andExpect(status().is3xxRedirection())
+                .andReturn();
+        assertThat(listingResult.getFlashMap().get("errorMessage"))
+                .isEqualTo("Animals under quarantine or legal hold cannot be listed.");
+        assertThat(animalRepository.findById(animal.getId()).orElseThrow().isAvailable()).isFalse();
+    }
+
+    @Test
+    void shelterDashboardScopesUpdatesAndRecordsDatedCareActivities() throws Exception {
+        Long shelterId = accountRepository.findByEmail("shelter@example.com").orElseThrow().getId();
+        Account otherShelter = accountRepository.save(new Account(
+                "Other Shelter", "other-shelter@example.com",
+                passwordEncoder.encode("a-strong-user-password"), AccountRole.SHELTER_ADMIN));
+
+        ShelterAnimal ownedAnimal = new ShelterAnimal(
+                "Owned Animal", "Dog", "Field unit", LocalDate.now(), null, "",
+                List.of(), false);
+        ownedAnimal.assignToShelter(shelterId);
+        animalRepository.save(ownedAnimal);
+        ShelterAnimal otherAnimal = new ShelterAnimal(
+                "Private Animal", "Cat", "Other clinic", LocalDate.now(), null, "",
+                List.of(), false);
+        otherAnimal.assignToShelter(otherShelter.getId());
+        animalRepository.save(otherAnimal);
+        ShelterAnimal legacyAnimal = animalRepository.save(new ShelterAnimal(
+                "Unassigned Animal", "Dog", "Legacy intake", LocalDate.now(), null, "",
+                List.of(), false));
+        adoptionRepository.save(new AdoptionApplication(
+                "private-applicant@example.com", otherAnimal.getName(), otherAnimal.getId(),
+                AdoptionType.ADOPTION, "Private application"));
+
+        mockMvc.perform(get("/shelter/dashboard")
+                        .with(user("shelter@example.com").roles("SHELTER_ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Owned Animal")))
+                .andExpect(content().string(containsString("Unassigned legacy animals")))
+                .andExpect(content().string(containsString("Unassigned Animal")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(containsString("Private Animal"))))
+                .andExpect(content().string(org.hamcrest.Matchers.not(
+                        containsString("private-applicant@example.com"))));
+
+        mockMvc.perform(post("/shelter/animals/{id}/status", otherAnimal.getId())
+                        .with(user("shelter@example.com").roles("SHELTER_ADMIN"))
+                        .with(csrf())
+                        .param("status", "ADOPTED"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/shelter/animals/{id}/status", legacyAnimal.getId())
+                        .with(user("shelter@example.com").roles("SHELTER_ADMIN"))
+                        .with(csrf())
+                        .param("status", "RECLAIMED"))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/shelter/animals/{id}/care", ownedAnimal.getId())
+                        .with(user("shelter@example.com").roles("SHELTER_ADMIN"))
+                        .with(csrf())
+                        .param("type", "FEEDING")
+                        .param("notes", "Breakfast served; appetite normal.")
+                        .param("currentLocation", "Kennel A-3")
+                        .param("assignedCaregiver", "J. Lee"))
+                .andExpect(status().is3xxRedirection());
+        assertThat(shelterCareLogRepository.findAll()).singleElement().satisfies(log -> {
+            assertThat(log.getType()).isEqualTo(ShelterCareType.FEEDING);
+            assertThat(log.getNotes()).isEqualTo("Breakfast served; appetite normal.");
+            assertThat(log.getRecordedBy()).isEqualTo("shelter@example.com");
+            assertThat(log.getLocationSnapshot()).isEqualTo("Kennel A-3");
+        });
+        ShelterAnimal updatedAnimal = animalRepository.findById(ownedAnimal.getId()).orElseThrow();
+        assertThat(updatedAnimal.getCurrentLocation()).isEqualTo("Kennel A-3");
+        assertThat(updatedAnimal.getAssignedCaregiver()).isEqualTo("J. Lee");
+        mockMvc.perform(post("/shelter/animals/{id}/care", otherAnimal.getId())
+                        .with(user("shelter@example.com").roles("SHELTER_ADMIN"))
+                        .with(csrf())
+                        .param("type", "MEDICAL")
+                        .param("notes", "Should not be recorded"))
+                .andExpect(status().isForbidden());
+
+        var missingOutcomeNote = mockMvc.perform(post("/shelter/animals/{id}/status", ownedAnimal.getId())
+                        .with(user("shelter@example.com").roles("SHELTER_ADMIN"))
+                        .with(csrf())
+                        .param("status", "RECLAIMED"))
+                .andExpect(status().is3xxRedirection())
+                .andReturn();
+        assertThat(missingOutcomeNote.getFlashMap().get("errorMessage"))
+                .isEqualTo("Add an outcome note of 500 characters or fewer before closing the shelter record.");
+        mockMvc.perform(post("/shelter/animals/{id}/status", ownedAnimal.getId())
+                        .with(user("shelter@example.com").roles("SHELTER_ADMIN"))
+                        .with(csrf())
+                        .param("status", "RECLAIMED")
+                        .param("outcomeNote", "Reunited with verified owner."))
+                .andExpect(status().is3xxRedirection());
+        assertThat(animalRepository.findById(ownedAnimal.getId()).orElseThrow().getStatus())
+                .isEqualTo(ShelterStatus.RECLAIMED);
+        assertThat(shelterCareLogRepository.findAll())
+                .anySatisfy(log -> assertThat(log.getNotes()).contains("Reunited with verified owner."));
+    }
+
+    @Test
     void welfareShelterInventoryShowsEachSheltersCapacityAndLegacyUnassignedAnimals() throws Exception {
         Account shelter = accountRepository.findByEmail("shelter@example.com").orElseThrow();
         Account secondShelter = accountRepository.save(new Account(
@@ -895,6 +1305,8 @@ class RoleDashboardIntegrationTest {
         ShelterAnimal animal = animalRepository.save(new ShelterAnimal(
                 "Miso", "Cat", "Field unit", LocalDate.now().minusDays(2), null,
                 "Vaccinations recorded", List.of(AnimalCompatibility.GOOD_WITH_CHILDREN), true));
+        animal.assignToShelter(accountRepository.findByEmail("shelter@example.com").orElseThrow().getId());
+        animalRepository.save(animal);
         mockMvc.perform(get("/user/adoption")
                         .with(user("citizen@example.com").roles("USER"))
                         .param("compatibility", "GOOD_WITH_CHILDREN", "GOOD_WITH_DOGS"))
@@ -919,11 +1331,26 @@ class RoleDashboardIntegrationTest {
                         .with(csrf())
                         .param("status", "IN_REVIEW"))
                 .andExpect(status().is3xxRedirection());
-        mockMvc.perform(post("/shelter/applications/{id}/status", application.getId())
+        var missingAgreement = mockMvc.perform(post("/shelter/applications/{id}/status", application.getId())
                         .with(user("shelter@example.com").roles("SHELTER_ADMIN"))
                         .with(csrf())
                         .param("status", "APPROVED"))
+                .andExpect(status().is3xxRedirection())
+                .andReturn();
+        assertThat(missingAgreement.getFlashMap().get("errorMessage"))
+                .isEqualTo("Enter the signed placement agreement reference before approving this application.");
+        assertThat(animalRepository.findById(animal.getId()).orElseThrow().getStatus())
+                .isEqualTo(ShelterStatus.IN_CARE);
+        mockMvc.perform(post("/shelter/applications/{id}/status", application.getId())
+                        .with(user("shelter@example.com").roles("SHELTER_ADMIN"))
+                        .with(csrf())
+                        .param("status", "APPROVED")
+                        .param("placementAgreementReference", "AGREEMENT-2026-001"))
                 .andExpect(status().is3xxRedirection());
+        assertThat(adoptionRepository.findById(application.getId()).orElseThrow()
+                .getPlacementAgreementReference()).isEqualTo("AGREEMENT-2026-001");
+        assertThat(shelterCareLogRepository.findAll())
+                .anySatisfy(log -> assertThat(log.getNotes()).contains("AGREEMENT-2026-001"));
         assertThat(animalRepository.findById(animal.getId()).orElseThrow().getStatus())
                 .isEqualTo(ShelterStatus.FOSTERED);
         assertThat(animalRepository.countByStatus(ShelterStatus.IN_CARE)).isZero();

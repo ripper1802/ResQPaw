@@ -9,21 +9,50 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&amp;family=Manrope:wght@500;600;700;800&amp;display=swap" rel="stylesheet">
     <link rel="stylesheet" th:href="@{/css/styles.css}">
+    <link rel="stylesheet" th:href="@{/css/citizen-dashboard-transitions.css}">
+    <script>
+        const citizenDashboardNavigationPending = sessionStorage.getItem("citizen-dashboard-navigation") === "true";
+        sessionStorage.removeItem("citizen-dashboard-navigation");
+        if (!citizenDashboardNavigationPending && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            document.documentElement.classList.add("citizen-dashboard-entry");
+        }
+    </script>
 </head>
-<body class="dashboard-page user-dashboard">
+<body class="dashboard-page user-dashboard citizen-dashboard-page">
 <div th:replace="~{fragments/theme-toggle :: themeToggle}"></div>
 <header class="site-header">
     <a class="brand" th:href="@{/}" aria-label="ResQPaw home"><img class="brand-mark" th:src="@{/images/resqpaw-logo.png}" alt="ResQPaw logo" /><span>resq<span class="brand-accent">paw</span></span></a>
     <a class="dashboard-home-link button button-small button-outline" th:href="@{/}">Home</a>
     <div class="header-actions">
-        <div th:replace="~{fragments/account-profile :: accountProfile}"></div>
         <form th:action="@{/logout}" method="post">
             <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
             <button class="button button-small button-outline" type="submit">Sign out</button>
         </form>
     </div>
 </header>
-<main class="dashboard-wrap">
+<main class="dashboard-wrap citizen-dashboard-layout">
+    <aside class="partner-sidebar citizen-sidebar" aria-label="Citizen workspace">
+        <section class="partner-sidebar-profile citizen-sidebar-profile" aria-label="Citizen account profile"
+                 th:if="${!profileEditMode}">
+            <img class="account-avatar" th:src="@{/account/profile-picture/{id}(id=${currentAccount.id})}"
+                 th:alt="|${currentAccount.name}'s profile picture|">
+            <div class="partner-sidebar-profile-copy">
+                <strong th:text="${currentAccount.name}">Citizen</strong>
+                <span th:text="${currentAccount.email}">citizen@example.com</span>
+            </div>
+            <a class="partner-profile-edit" th:href="@{/user/dashboard(editProfile=true)}">
+                <span aria-hidden="true">⚙</span><strong>Edit profile</strong>
+            </a>
+        </section>
+        <nav class="partner-page-nav citizen-page-nav citizen-workspace-nav" aria-label="Citizen dashboard pages">
+            <p class="partner-page-nav-title">Community workspace</p>
+            <a th:href="@{/user/dashboard}" th:classappend="${currentPage == 'home'} ? 'active'" th:aria-current="${currentPage == 'home' ? 'page' : null}"><span aria-hidden="true">🏠</span><strong>Overview</strong></a>
+            <a th:href="@{/user/incidents}" th:classappend="${currentPage == 'incidents'} ? 'active'" th:aria-current="${currentPage == 'incidents' ? 'page' : null}"><span aria-hidden="true">📍</span><strong>Incident reports</strong></a>
+            <a th:href="@{/user/adoption}" th:classappend="${currentPage == 'adoption'} ? 'active'" th:aria-current="${currentPage == 'adoption' ? 'page' : null}"><span aria-hidden="true">🐾</span><strong>Adoption</strong></a>
+            <a th:href="@{/user/lost-found}" th:classappend="${currentPage == 'lost-found'} ? 'active'" th:aria-current="${currentPage == 'lost-found' ? 'page' : null}"><span aria-hidden="true">🔎</span><strong>Lost &amp; found</strong></a>
+        </nav>
+    </aside>
+    <div class="citizen-dashboard-content">
     <section class="dashboard-heading">
         <p class="eyebrow" th:text="${currentPage == 'home' ? 'Citizen / community resident' : (currentPage == 'incidents' ? 'Community response' : (currentPage == 'adoption' ? 'Find a companion' : (currentPage == 'lost-found' ? 'Help pets find their way home' : 'Account settings')))}">Citizen / community resident</p>
         <h1 th:if="${currentPage == 'home'}">Welcome, <span th:text="${account.name}">friend</span>!</h1>
@@ -35,49 +64,98 @@
             <a id="dashboard-location-map-link" class="table-link location-map-link" target="_blank" rel="noopener" hidden>Open current location in Google Maps</a>
         </div>
     </section>
+    <section class="stat-grid partner-stat-grid citizen-incident-stat-grid"
+             aria-label="Your incident report overview"
+             th:if="${currentPage == 'home' and !profileEditMode}">
+        <article class="stat-card">
+            <span>Incident reports submitted</span>
+            <strong th:text="${incidentReportsSubmitted}">0</strong>
+        </article>
+        <article class="stat-card">
+            <span>Reports in progress</span>
+            <strong th:text="${incidentReportsInProgress}">0</strong>
+        </article>
+        <article class="stat-card">
+            <span>Resolved reports</span>
+            <strong th:text="${incidentReportsResolved}">0</strong>
+        </article>
+    </section>
     <div class="notice notice-success" role="status" th:if="${successMessage}" th:text="${successMessage}"></div>
     <div class="notice notice-error" role="alert" th:if="${errorMessage}" th:text="${errorMessage}"></div>
-    <nav class="citizen-page-nav" aria-label="Citizen dashboard pages" th:unless="${currentPage == 'home'}">
-        <a th:href="@{/user/incidents}" th:classappend="${currentPage == 'incidents'} ? 'active'" th:aria-current="${currentPage == 'incidents' ? 'page' : null}"><span aria-hidden="true">📍</span><strong>Incident reports</strong><small>Report and track incidents</small></a>
-        <a th:href="@{/user/adoption}" th:classappend="${currentPage == 'adoption'} ? 'active'" th:aria-current="${currentPage == 'adoption' ? 'page' : null}"><span aria-hidden="true">🐾</span><strong>Adoption</strong><small>Find pets and applications</small></a>
-        <a th:href="@{/user/lost-found}" th:classappend="${currentPage == 'lost-found'} ? 'active'" th:aria-current="${currentPage == 'lost-found' ? 'page' : null}"><span aria-hidden="true">🔎</span><strong>Lost &amp; found</strong><small>Search or post a listing</small></a>
-        <a th:href="@{/user/profile}" th:classappend="${currentPage == 'profile'} ? 'active'" th:aria-current="${currentPage == 'profile' ? 'page' : null}"><span aria-hidden="true">👤</span><strong>Your profile</strong><small>Account and password</small></a>
-    </nav>
-    <section class="citizen-home-content" th:if="${currentPage == 'home'}">
-        <div class="home-section-heading">
-            <p class="eyebrow">Your community hub</p>
-            <h2>How can we help today?</h2>
-            <p>Choose a task to get started. You can return here anytime to reach your citizen tools.</p>
+    <section class="dashboard-panel partner-profile-editor" th:if="${profileEditMode}">
+        <div class="panel-heading">
+            <div><p class="eyebrow">Citizen workspace</p><h2>Edit profile</h2></div>
+            <a class="button button-small button-outline" th:href="@{/user/dashboard}">Cancel</a>
         </div>
-        <div class="citizen-action-grid">
-            <a class="citizen-action-card" th:href="@{/user/incidents}">
-                <span class="citizen-action-icon icon-coral" aria-hidden="true">📍</span>
-                <span class="citizen-action-copy"><strong>Report an incident</strong><small>Share an animal sighting or urgent welfare concern and track its response.</small></span>
-                <span class="citizen-action-arrow" aria-hidden="true">→</span>
-            </a>
-            <a class="citizen-action-card" th:href="@{/user/adoption}">
-                <span class="citizen-action-icon icon-green" aria-hidden="true">🐾</span>
-                <span class="citizen-action-copy"><strong>Find a companion</strong><small>Browse adoptable pets, save your preferences, and follow your applications.</small></span>
-                <span class="citizen-action-arrow" aria-hidden="true">→</span>
-            </a>
-            <a class="citizen-action-card" th:href="@{/user/lost-found}">
-                <span class="citizen-action-icon icon-yellow" aria-hidden="true">🔎</span>
-                <span class="citizen-action-copy"><strong>Lost &amp; found pets</strong><small>Post a listing or search community reports to help reunite a pet.</small></span>
-                <span class="citizen-action-arrow" aria-hidden="true">→</span>
-            </a>
-            <a class="citizen-action-card" th:href="@{/user/profile}">
-                <span class="citizen-action-icon icon-green" aria-hidden="true">👤</span>
-                <span class="citizen-action-copy"><strong>Manage your profile</strong><small>Keep your account information and password up to date.</small></span>
-                <span class="citizen-action-arrow" aria-hidden="true">→</span>
-            </a>
+        <div class="partner-profile-editor-grid">
+            <div class="partner-profile-photo">
+                <button class="partner-profile-picture-view" type="button"
+                        aria-haspopup="dialog" aria-controls="citizen-profile-picture-dialog"
+                        onclick="document.body.classList.add('citizen-photo-open'); document.getElementById('citizen-profile-picture-dialog').showModal()">
+                    <img class="profile-picture-preview"
+                         th:src="@{/account/profile-picture/{id}(id=${currentAccount.id})}"
+                         th:alt="|${currentAccount.name}'s profile picture|">
+                    <span>View profile photo</span>
+                </button>
+                <dialog class="partner-profile-picture-dialog" id="citizen-profile-picture-dialog"
+                        aria-label="Profile photo"
+                        onclose="document.body.classList.remove('citizen-photo-open')">
+                    <form method="dialog" class="partner-profile-dialog-actions">
+                        <button class="button button-small button-outline" type="submit" autofocus>← Back to edit profile</button>
+                    </form>
+                    <img class="partner-profile-picture-expanded"
+                         th:src="@{/account/profile-picture/{id}(id=${currentAccount.id})}"
+                         th:alt="|Full-size profile picture for ${currentAccount.name}|">
+                </dialog>
+                <form class="profile-picture-upload-form"
+                      th:action="@{/user/profile-picture}" method="post" enctype="multipart/form-data">
+                    <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                    <input type="hidden" name="returnToUserDashboard" value="true">
+                    <input class="visually-hidden" id="citizen-profile-picture-upload" type="file" name="picture"
+                           accept="image/png,image/jpeg" required aria-label="Choose profile picture"
+                           onchange="this.form.submit()">
+                    <label class="button button-small button-outline" for="citizen-profile-picture-upload">Change photo</label>
+                </form>
+            </div>
+            <form class="registration-form citizen-profile-form"
+                  th:action="@{/user/profile}" th:object="${profileForm}" method="post">
+                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                <input type="hidden" name="returnToUserDashboard" value="true">
+                <div class="form-field">
+                    <label for="name">Your name</label>
+                    <input id="name" type="text" th:field="*{name}" required maxlength="80"
+                           autocomplete="name" th:classappend="${#fields.hasErrors('name')} ? 'input-error'">
+                    <p class="field-error" th:if="${#fields.hasErrors('name')}" th:errors="*{name}"></p>
+                </div>
+                <div class="form-field">
+                    <label for="email">Email address</label>
+                    <input id="email" type="email" th:field="*{email}" required maxlength="254"
+                           autocomplete="email" th:classappend="${#fields.hasErrors('email')} ? 'input-error'">
+                    <p class="field-error" th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></p>
+                </div>
+                <div class="form-field">
+                    <label for="currentPassword">Current password</label>
+                    <input id="currentPassword" type="password" th:field="*{currentPassword}" required
+                           autocomplete="current-password" th:classappend="${#fields.hasErrors('currentPassword')} ? 'input-error'">
+                    <p class="field-error" th:if="${#fields.hasErrors('currentPassword')}" th:errors="*{currentPassword}"></p>
+                </div>
+                <div class="form-field">
+                    <label for="newPassword">New password <span class="optional-label">(optional)</span></label>
+                    <input id="newPassword" type="password" th:field="*{newPassword}" minlength="8" maxlength="72"
+                           autocomplete="new-password" placeholder="Leave blank to keep your current password"
+                           th:classappend="${#fields.hasErrors('newPassword')} ? 'input-error'">
+                    <p class="field-error" th:if="${#fields.hasErrors('newPassword')}" th:errors="*{newPassword}"></p>
+                </div>
+                <button class="button button-primary form-submit" type="submit">Save profile <span aria-hidden="true">→</span></button>
+            </form>
         </div>
-        <aside class="citizen-safety-note">
-            <strong>Animal safety reminder</strong>
-            <p>Keep a safe distance from unfamiliar or injured animals. Share the location and details with local responders rather than trying to handle the animal yourself.</p>
-        </aside>
     </section>
+    <aside class="citizen-safety-note" th:if="${currentPage == 'home' and !profileEditMode}">
+        <strong>Animal safety reminder</strong>
+        <p>Keep a safe distance from unfamiliar or injured animals. Share the location and details with local responders rather than trying to handle the animal yourself.</p>
+    </aside>
     <div class="workflow-grid" th:if="${currentPage == 'incidents'}">
-        <section class="dashboard-panel">
+        <section class="dashboard-panel citizen-incident-response">
             <div class="panel-heading">
                 <div><p class="eyebrow">Community response</p><h2>Report an animal in need</h2></div>
                 <span class="role-badge">CITIZEN</span>
@@ -94,32 +172,33 @@
                 </div>
                 <input id="latitude" name="latitude" type="hidden">
                 <input id="longitude" name="longitude" type="hidden">
-                <div class="form-field location-picker">
+                <div class="form-field form-field-wide location-picker">
                     <label for="report-location">Location</label>
                     <input id="report-location" type="search" autocomplete="off" placeholder="Search for a place or address" required aria-describedby="location-feedback">
                     <div id="location-suggestions" class="location-suggestions" role="listbox" aria-label="Location search results" hidden></div>
                 </div>
                 <button id="location-search-button" class="button button-outline" type="button" disabled>Search places</button>
                 <button class="button button-outline location-button" type="button" onclick="getReportLocation()">Use my current location</button>
-                <p id="location-feedback" class="field-hint" aria-live="polite">Search for a place or use your current location.</p>
-                <a id="location-map-link" class="table-link location-map-link" target="_blank" rel="noopener" hidden>Open selected location in Google Maps</a>
-                <p class="field-hint">Your search or current location is sent to <a class="table-link" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> to find its place name.</p>
-                <div class="form-field"><label for="report-photo">Photo or short video <span class="optional-label">(optional, up to 5 MB)</span></label><input id="report-photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime"></div>
-                <button class="button button-primary form-submit" type="submit">Submit report <span aria-hidden="true">→</span></button>
+                <p id="location-feedback" class="field-hint form-field-wide" aria-live="polite">Search for a place or use your current location.</p>
+                <a id="location-map-link" class="table-link location-map-link form-field-wide" target="_blank" rel="noopener" hidden>Open selected location in Google Maps</a>
+                <p class="field-hint form-field-wide">Your search or current location is sent to <a class="table-link" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> to find its place name.</p>
+                <div class="form-field form-field-wide"><label for="report-photo">Photo or short video <span class="optional-label">(optional, up to 5 MB)</span></label><input id="report-photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime"></div>
+                <button class="button button-primary form-submit form-field-wide" type="submit">Submit report <span aria-hidden="true">→</span></button>
             </form>
         </section>
-        <section class="dashboard-panel">
+        <section class="dashboard-panel citizen-incident-activity">
             <div class="panel-heading"><div><p class="eyebrow">Your activity</p><h2>Incident reports</h2></div></div>
-            <div class="table-wrap">
-                <table class="account-table">
-                    <thead><tr><th>Reference</th><th>Reported</th><th>Incident</th><th>Location</th><th>Urgency / status</th><th>Evidence</th></tr></thead>
+            <div class="table-wrap citizen-incident-table-wrap">
+                <table class="account-table citizen-incident-table">
+                    <thead><tr><th scope="col">No.</th><th scope="col">Reference</th><th scope="col">Reported</th><th scope="col">Incident</th><th scope="col">Location</th><th scope="col">Urgency / status</th><th scope="col">Evidence</th></tr></thead>
                     <tbody>
-                    <tr th:each="incident : ${incidents}">
-                        <td th:text="${incident.referenceNumber}">000001</td>
-                        <td th:text="${#temporals.format(incident.createdAt, 'yyyy-MM-dd HH:mm')}">Date</td>
-                        <td><span class="role-badge" th:text="${#strings.replace(incident.incidentType.name(), '_', ' ')}">STRAY SIGHTING</span><p class="tracking-description" th:text="${incident.description}">Incident description</p><p class="tracking-description" th:if="${incident.reportedSpecies != null}" th:text="|Reported species: ${incident.reportedSpecies}|">Reported species</p></td>
-                        <td><a class="table-link incident-location-link" target="_blank" rel="noopener" th:href="|https://maps.google.com/?q=${incident.latitude},${incident.longitude}|" th:attr="data-latitude=${incident.latitude},data-longitude=${incident.longitude}">Looking up place name…</a></td>
-                        <td>
+                    <tr th:each="incident,iterStat : ${incidents}">
+                        <td data-label="No." th:text="${iterStat.count}">1</td>
+                        <td data-label="Reference" th:text="${incident.referenceNumber}">000001</td>
+                        <td data-label="Reported" th:text="${#temporals.format(incident.createdAt, 'yyyy-MM-dd HH:mm')}">Date</td>
+                        <td data-label="Incident"><span class="role-badge" th:text="${#strings.replace(incident.incidentType.name(), '_', ' ')}">STRAY SIGHTING</span><p class="tracking-description" th:text="${incident.description}">Incident description</p><p class="tracking-description" th:if="${incident.reportedSpecies != null}" th:text="|Reported species: ${incident.reportedSpecies}|">Reported species</p></td>
+                        <td data-label="Location"><a class="table-link incident-location-link" target="_blank" rel="noopener" th:href="|https://maps.google.com/?q=${incident.latitude},${incident.longitude}|" th:attr="data-latitude=${incident.latitude},data-longitude=${incident.longitude}">Looking up place name…</a></td>
+                        <td data-label="Urgency / status">
                             <span class="role-badge" th:text="${incident.status}">PENDING</span>
                             <span class="urgency-label" th:classappend="${incident.urgency.name() == 'CRITICAL' ? 'urgency-critical' : (incident.urgency.name() == 'HIGH' ? 'urgency-high' : '')}" th:text="${incident.urgency}">MEDIUM</span>
                             <progress class="incident-progress"
@@ -137,9 +216,9 @@
                                 </li>
                             </ol>
                         </td>
-                        <td><a th:if="${incident.photoData != null}" class="table-link" th:href="@{/user/reports/{id}/photo(id=${incident.id})}" target="_blank" rel="noopener">View media</a><span th:unless="${incident.photoData != null}">—</span></td>
+                        <td data-label="Evidence"><a th:if="${incident.photoData != null}" class="table-link" th:href="@{/user/reports/{id}/photo(id=${incident.id})}" target="_blank" rel="noopener">View media</a><span th:unless="${incident.photoData != null}">—</span></td>
                     </tr>
-                    <tr th:if="${#lists.isEmpty(incidents)}"><td colspan="5">Your reports will appear here as you submit them.</td></tr>
+                    <tr class="incident-empty-row" th:if="${#lists.isEmpty(incidents)}"><td colspan="7">Your reports will appear here as you submit them.</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -332,8 +411,19 @@
             <button class="button button-primary form-submit" type="submit">Save profile <span aria-hidden="true">→</span></button>
         </form>
     </section>
+    </div>
 </main>
 <script>
+const citizenSidebar = document.querySelector(".citizen-sidebar");
+citizenSidebar?.addEventListener("click", event => {
+    const link = event.target instanceof Element ? event.target.closest("a") : null;
+    if (!link || link.target === "_blank" || event.defaultPrevented
+        || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+        return;
+    }
+    sessionStorage.setItem("citizen-dashboard-navigation", "true");
+});
+
 if (document.getElementById("incident-report-form")) {
     const latitudeInput = document.getElementById("latitude");
     const longitudeInput = document.getElementById("longitude");
